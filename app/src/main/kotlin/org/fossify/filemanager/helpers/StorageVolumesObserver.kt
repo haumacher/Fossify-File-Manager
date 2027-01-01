@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import androidx.annotation.RequiresApi
@@ -25,7 +26,7 @@ class StorageVolumesObserver(private val context: Context, private val onChange:
         stopAction = null
     }
 
-    @RequiresApi(30)
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun registerCallback(): () -> Unit {
         val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
         val callback = object : StorageManager.StorageVolumeCallback() {

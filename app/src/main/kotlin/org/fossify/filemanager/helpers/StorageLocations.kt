@@ -66,7 +66,7 @@ class StorageLocations(private val context: Context) {
         config.safSources = config.safSources.filter { it.id != source.id }
 
         // the same permission can be in use by the SD card, USB and Android/data handling of the commons library
-        if (source.treeUri in config.getCommonsTreeUris()) {
+        if (source.treeUri in getCommonsTreeUris()) {
             return
         }
 
@@ -76,6 +76,17 @@ class StorageLocations(private val context: Context) {
             resolver.releasePersistableUriPermission(it.uri, readFlag or writeFlag)
         }
     }
+
+    private fun getCommonsTreeUris() = listOf(
+        config.sdTreeUri,
+        config.OTGTreeUri,
+        config.primaryAndroidDataTreeUri,
+        config.sdAndroidDataTreeUri,
+        config.otgAndroidDataTreeUri,
+        config.primaryAndroidObbTreeUri,
+        config.sdAndroidObbTreeUri,
+        config.otgAndroidObbTreeUri
+    )
 
     private fun getVolumeLocation(volume: RemovableVolume, sources: List<SafSource>): StorageLocation {
         // some volumes, mostly USB drives, can be accessed only with the help of the storage access framework

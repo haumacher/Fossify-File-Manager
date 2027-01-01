@@ -52,38 +52,44 @@ class SafClient(private val context: Context) {
         isActive: () -> Boolean,
         onResult: (documents: List<SafDocument>, isLoading: Boolean) -> Unit
     ) {
-        val source = context.config.getSafSource(path) ?: throw SecurityException("Unknown source of $path")
-        val treeUri = source.treeUri.toUri()
-        val documentId = path.getSafDocumentId() ?: DocumentsContract.getTreeDocumentId(treeUri)
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
+        val childrenUri = getChildrenUri(path)
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(LOADING_TIMEOUT_MS)
 
-        while (isActive()) {
-            val isLoading = queryChildren(childrenUri).use { cursor ->
-                val extras = callProvider { cursor.extras }
-                val isLoading = extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true
-                val error = extras?.getString(DocumentsContract.EXTRA_ERROR)
-                val documents = callProvider { readDocuments(cursor, path) }
-                if (error != null && documents.isEmpty() && !isLoading) {
-                    throw IOException(error)
-                }
-
-                onResult(documents, isLoading)
-                if (isLoading) {
-                    // the cursor has to stay open, providers may cancel loading once it gets closed
-                    awaitChange(cursor)
-                }
-                isLoading
-            }
-
-            if (!isLoading) {
-                return
-            }
-
+        while (isActive() && loadChildren(childrenUri, path, onResult)) {
             if (System.nanoTime() > deadline) {
                 throw IOException("Timeout")
             }
         }
+    }
+
+    /** Returns true if the provider is still loading and the folder has to be queried again. */
+    private fun loadChildren(
+        childrenUri: Uri,
+        path: String,
+        onResult: (documents: List<SafDocument>, isLoading: Boolean) -> Unit
+    ): Boolean {
+        return queryChildren(childrenUri).use { cursor ->
+            val extras = callProvider { cursor.extras }
+            val isLoading = extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true
+            val documents = callProvider { readDocuments(cursor, path) }
+            if (documents.isEmpty() && !isLoading) {
+                extras?.getString(DocumentsContract.EXTRA_ERROR)?.let { throw IOException(it) }
+            }
+
+            onResult(documents, isLoading)
+            if (isLoading) {
+                // the cursor has to stay open, providers may cancel loading once it gets closed
+                awaitChange(cursor)
+            }
+            isLoading
+        }
+    }
+
+    private fun getChildrenUri(path: String): Uri {
+        val source = context.config.getSafSource(path) ?: throw SecurityException("Unknown source of $path")
+        val treeUri = source.treeUri.toUri()
+        val documentId = path.getSafDocumentId() ?: DocumentsContract.getTreeDocumentId(treeUri)
+        return DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
     }
 
     fun getDisplayName(source: SafSource): String? {
@@ -102,6 +108,7 @@ class SafClient(private val context: Context) {
     }
 
     /** Whatever goes wrong inside of a provider, it must not crash us. */
+    @Suppress("TooGenericExceptionCaught")
     private inline fun <T> callProvider(block: () -> T): T {
         return try {
             block()

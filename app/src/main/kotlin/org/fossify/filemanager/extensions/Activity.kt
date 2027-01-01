@@ -80,7 +80,7 @@ private fun Activity.openSafDocument(path: String, forceChooser: Boolean, forceM
             if (!tryGenericMimeType(intent, mimeType, uri)) {
                 toast(R.string.no_app_found)
             }
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
             showErrorToast(e)
         }
     }

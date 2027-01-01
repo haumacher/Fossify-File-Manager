@@ -83,17 +83,6 @@ class Config(context: Context) : BaseConfig(context) {
             prefs.edit().putString(SAF_SOURCES, sources.toString()).apply()
         }
 
-    fun getCommonsTreeUris() = listOf(
-        sdTreeUri,
-        OTGTreeUri,
-        primaryAndroidDataTreeUri,
-        sdAndroidDataTreeUri,
-        otgAndroidDataTreeUri,
-        primaryAndroidObbTreeUri,
-        sdAndroidObbTreeUri,
-        otgAndroidObbTreeUri
-    )
-
     var isRootAvailable: Boolean
         get() = prefs.getBoolean(IS_ROOT_AVAILABLE, false)
         set(isRootAvailable) = prefs.edit().putBoolean(IS_ROOT_AVAILABLE, isRootAvailable).apply()

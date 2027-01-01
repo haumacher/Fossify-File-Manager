@@ -1117,42 +1117,46 @@ class ItemsAdapter(
                 } else {
                     itemDetails?.text = listItem.size.formatSize()
                     itemDate?.beVisible()
-                    itemDate?.text = if (listItem.modified > 0) {
-                        listItem.modified.formatDate(activity, dateFormat, timeFormat)
-                    } else {
-                        ""
-                    }
+                    itemDate?.text = getModifiedText(listItem)
 
                     val drawable = fileDrawables.getOrElse(
                         key = fileName.substringAfterLast(".").lowercase(Locale.getDefault()),
                         defaultValue = { fileDrawable }
                     )
-                    if (listItem.path.isSafPath()) {
-                        // loading a preview would fetch the whole file
-                        itemIcon?.let {
-                            Glide.with(activity).clear(it)
-                            it.setImageDrawable(drawable)
-                        }
-                        return
-                    }
-
-                    val options = RequestOptions()
-                        .signature(listItem.getKey())
-                        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                        .error(drawable)
-                        .transform(CenterCrop(), RoundedCorners(10))
-
-                    val itemToLoad = getImagePathToLoad(listItem.path)
-                    if (!activity.isDestroyed && itemIcon != null) {
-                        Glide.with(activity)
-                            .load(itemToLoad)
-                            .transition(DrawableTransitionOptions.withCrossFade())
-                            .apply(options)
-                            .into(itemIcon!!)
-                    }
+                    itemIcon?.let { loadFileIcon(it, listItem, drawable) }
                 }
             }
         }
+    }
+
+    private fun loadFileIcon(itemIcon: ImageView, listItem: ListItem, placeholder: Drawable) {
+        if (activity.isDestroyed) {
+            return
+        }
+
+        if (listItem.path.isSafPath()) {
+            // loading a preview would fetch the whole file
+            Glide.with(activity).clear(itemIcon)
+            itemIcon.setImageDrawable(placeholder)
+            return
+        }
+
+        val options = RequestOptions()
+            .signature(listItem.getKey())
+            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            .error(placeholder)
+            .transform(CenterCrop(), RoundedCorners(10))
+
+        Glide.with(activity)
+            .load(getImagePathToLoad(listItem.path))
+            .transition(DrawableTransitionOptions.withCrossFade())
+            .apply(options)
+            .into(itemIcon)
+    }
+
+    // documents providers do not have to know the modification date
+    private fun getModifiedText(item: FileDirItem): String {
+        return if (item.modified > 0) item.modified.formatDate(activity, dateFormat, timeFormat) else ""
     }
 
     private fun getChildrenCnt(item: FileDirItem): String {

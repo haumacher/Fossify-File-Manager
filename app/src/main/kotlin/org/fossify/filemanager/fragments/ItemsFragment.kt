@@ -424,13 +424,13 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                         files.forEach {
                             val parent = it.mPath.getParentPath()
                             if (!it.isDirectory && parent != previousParent && context != null) {
-                                val sectionTitle = ListItem(parent, context!!.getReadablePath(parent), false, 0, 0, 0, true, false)
+                                val sectionTitle = getSectionTitle(parent, false)
                                 listItems.add(sectionTitle)
                                 previousParent = parent
                             }
 
                             if (it.isDirectory) {
-                                val sectionTitle = ListItem(it.path, context!!.getReadablePath(it.path), true, 0, 0, 0, true, false)
+                                val sectionTitle = getSectionTitle(it.path, true)
                                 listItems.add(sectionTitle)
                                 previousParent = parent
                             }
@@ -451,6 +451,10 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                 }
             }
         }
+    }
+
+    private fun getSectionTitle(path: String, isDirectory: Boolean): ListItem {
+        return ListItem(path, context.getReadablePath(path), isDirectory, 0, 0, 0, true, false)
     }
 
     private fun searchFiles(text: String, path: String): ArrayList<ListItem> {
