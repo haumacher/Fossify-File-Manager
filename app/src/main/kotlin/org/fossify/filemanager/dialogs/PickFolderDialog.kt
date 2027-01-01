@@ -3,6 +3,7 @@ package org.fossify.filemanager.dialogs
 import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.dialogs.CreateNewFolderDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisibleIf
@@ -20,7 +21,6 @@ import org.fossify.filemanager.R
 import org.fossify.filemanager.adapters.PickFolderAdapter
 import org.fossify.filemanager.databinding.DialogPickFolderBinding
 import org.fossify.filemanager.extensions.config
-import org.fossify.commons.helpers.FileEntry
 import org.fossify.filemanager.helpers.StorageLocations
 import org.fossify.commons.helpers.getFileAccess
 import org.fossify.commons.helpers.getPathSegments
@@ -46,7 +46,6 @@ class PickFolderDialog(
     private val adapter = PickFolderAdapter(activity) { open(it.path) }
     private var locations = emptyList<StorageLocation>()
     private var showHidden = config.shouldShowHidden()
-    private var folders = emptyList<FileEntry>()
 
     // null while loading and after a failure
     private var loadedPath: String? = null
@@ -59,12 +58,7 @@ class PickFolderDialog(
             pickFolderPath.onSegmentClicked = { open(it) }
             pickFolderList.adapter = adapter
             pickFolderProgress.setIndicatorColor(activity.getProperPrimaryColor())
-            pickFolderCreate.setOnClickListener {
-                // wait for the names already in use
-                if (loadedPath == currentPath) {
-                    createFolder(activity, currentPath, folders.map { it.name }) { open(it) }
-                }
-            }
+            pickFolderCreate.setOnClickListener { CreateNewFolderDialog(activity, currentPath) { open(it) } }
             pickFolderFavorites.beVisibleIf(config.favorites.isNotEmpty())
             pickFolderFavorites.setOnClickListener { pickFavorite() }
             pickFolderShowHidden.beVisibleIf(!showHidden)
@@ -144,10 +138,9 @@ class PickFolderDialog(
             onSuccess = { files ->
                 if (path == currentPath) {
                     loadedPath = path
-                    folders = files.filter { it.isDirectory }
                     binding.pickFolderProgress.hide()
-                    adapter.folders = folders
-                        .filter { showHidden || !it.name.startsWith('.') }
+                    adapter.folders = files
+                        .filter { it.isDirectory && (showHidden || !it.name.startsWith('.')) }
                         .sortedBy { it.name.lowercase() }
                     binding.pickFolderPlaceholder.beVisibleIf(adapter.folders.isEmpty())
                 }
