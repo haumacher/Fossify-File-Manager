@@ -13,9 +13,9 @@ import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.databinding.ItemsFragmentBinding
 import org.fossify.filemanager.databinding.RecentsFragmentBinding
 import org.fossify.filemanager.databinding.StorageFragmentBinding
-import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.extensions.tryOpenPathIntent
-import org.fossify.filemanager.helpers.RootHelpers
+import org.fossify.filemanager.helpers.getFileOperations
+import org.fossify.filemanager.interfaces.ItemOperationsListener
 
 abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(context: Context, attributeSet: AttributeSet) :
     RelativeLayout(context, attributeSet) {
@@ -62,15 +62,10 @@ abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(c
             return
         }
 
-        if (context!!.isPathOnRoot(firstPath)) {
-            RootHelpers(activity!!).deleteFiles(files)
-        } else {
-            (activity as SimpleActivity).deleteFiles(files, hasFolder) {
-                if (!it) {
-                    activity!!.runOnUiThread {
-                        activity!!.toast(R.string.unknown_error_occurred)
-                    }
-                }
+        getFileOperations(activity!!, firstPath).delete(files, hasFolder) { wasSuccess ->
+            if (!wasSuccess) {
+                // the files have been removed from the list already
+                (this as? ItemOperationsListener)?.refreshFragment()
             }
         }
     }

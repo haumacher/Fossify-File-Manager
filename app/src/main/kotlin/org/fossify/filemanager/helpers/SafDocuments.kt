@@ -28,9 +28,21 @@ class SafDocuments(private val context: Context) {
         stream.use(write)
     }
 
+    fun rename(uri: Uri, name: String): Uri {
+        // the URI stays the same if nothing is returned
+        return callProvider { DocumentsContract.renameDocument(resolver, uri, name) } ?: uri
+    }
+
+    /** Deletes folders with everything they contain. */
+    fun delete(uri: Uri) {
+        if (!callProvider { DocumentsContract.deleteDocument(resolver, uri) }) {
+            throw IOException(context.getString(R.string.unknown_error_occurred))
+        }
+    }
+
     fun tryDelete(uri: Uri) {
         try {
-            callProvider { DocumentsContract.deleteDocument(resolver, uri) }
+            delete(uri)
         } catch (_: IOException) {
         } catch (_: SecurityException) {
         }

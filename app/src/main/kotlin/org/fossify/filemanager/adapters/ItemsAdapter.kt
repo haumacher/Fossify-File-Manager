@@ -41,7 +41,6 @@ import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.dialogs.PropertiesDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.dialogs.RenameDialog
-import org.fossify.commons.dialogs.RenameItemDialog
 import org.fossify.commons.dialogs.RenameItemsDialog
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
@@ -99,6 +98,7 @@ import org.fossify.filemanager.databinding.ItemFileGridBinding
 import org.fossify.filemanager.databinding.ItemSectionBinding
 import org.fossify.filemanager.dialogs.CompressAsDialog
 import org.fossify.filemanager.dialogs.PickFolderDialog
+import org.fossify.filemanager.dialogs.RenameFileDialog
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.isPathOnRoot
@@ -195,10 +195,12 @@ class ItemsAdapter(
         }
     }
 
-    // files of documents providers can only be read and copied for now
+    // not everything is supported for files of documents providers yet
     private fun hideUnsupportedSafActions(menu: Menu) {
         val supportedActions = listOf(
             R.id.cab_confirm_selection,
+            R.id.cab_delete,
+            R.id.cab_rename,
             R.id.cab_share,
             R.id.cab_open_with,
             R.id.cab_open_as,
@@ -207,6 +209,7 @@ class ItemsAdapter(
         )
 
         menu.children.filter { it.itemId !in supportedActions }.forEach { it.isVisible = false }
+        menu.findItem(R.id.cab_rename).isVisible = isOneItemSelected()
         // sharing folders would require fetching their whole content first
         menu.findItem(R.id.cab_share).isVisible = getSelectedFileDirItems().none { it.isDirectory }
     }
@@ -341,7 +344,7 @@ class ItemsAdapter(
         when {
             paths.size == 1 -> {
                 val oldPath = paths.first()
-                RenameItemDialog(activity, oldPath) {
+                RenameFileDialog(activity, fileDirItems.first()) {
                     config.moveFavorite(oldPath, it)
                     activity.runOnUiThread {
                         listener?.refreshFragment()
@@ -968,7 +971,7 @@ class ItemsAdapter(
         activity.handleDeletePasswordProtection {
             val itemsCnt = selectedKeys.size
             val items = if (itemsCnt == 1) {
-                "\"${getFirstSelectedItemPath().getFilenameFromPath()}\""
+                "\"${getSelectedFileDirItems().first().name}\""
             } else {
                 resources.getQuantityString(R.plurals.delete_items, itemsCnt, itemsCnt)
             }

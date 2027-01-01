@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added chips for switching between internal storage, SD cards and USB drives
 - Added access to cloud and network folders provided by other apps
 - Added copying between cloud or network folders and local storage
+- Added renaming and deleting files in cloud and network folders
 
 ## [1.6.5] - 2026-11-18
 ### Changed
