@@ -55,6 +55,13 @@ class SafFileAccess(private val context: Context) : FileAccess {
         }
     }
 
+    // providers can keep a file they failed to upload, and would choose another name for the next one
+    override fun removeRemainder(parentPath: String, name: String) {
+        listFiles(parentPath)
+            .filter { it.name == name && !it.isDirectory && it.size == 0L }
+            .forEach { documents.delete(getUri(it.path)) }
+    }
+
     override val isReplacingAtomic = false
 
     override fun getValidName(parentPath: String, name: String) = name

@@ -83,6 +83,8 @@ class LocalFileAccess(private val context: Context) : FileAccess {
         context.rescanPaths(listOf(path))
     }
 
+    override fun removeRemainder(parentPath: String, name: String) = Unit
+
     override fun getValidName(parentPath: String, name: String): String {
         // SD cards and USB drives are usually formatted with a variant of FAT
         val isInternal = "$parentPath/".startsWith("${context.internalStoragePath}/")

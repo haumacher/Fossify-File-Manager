@@ -48,6 +48,7 @@ data class CopyResult(
 class FileCopier(
     private val context: Context,
     private val request: CopyRequest,
+    private val retrier: Retrier = Retrier(request::checkCancelled),
     private val onProgress: (CopyProgress) -> Unit
 ) {
     companion object {
@@ -154,7 +155,14 @@ class FileCopier(
             if (isDirectory) {
                 existing ?: destinationAccess.createFolder(folder.path, name)
             } else {
-                copyFile(node.entry, folder.path, name, existing)
+                val bytesBefore = copiedBytes
+                retrier.run(
+                    isRemote = node.entry.path.isSafPath() || folder.path.isSafPath(),
+                    cleanUp = { if (existing == null) destinationAccess.removeRemainder(folder.path, name) }
+                ) {
+                    copiedBytes = bytesBefore
+                    copyFile(node.entry, folder.path, name, existing)
+                }
                 node.entry
             }
         } ?: return

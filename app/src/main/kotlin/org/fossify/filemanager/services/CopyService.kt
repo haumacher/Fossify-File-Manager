@@ -106,7 +106,7 @@ class CopyService : Service() {
         val wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:copy")
         wakeLock.acquire(MAX_DURATION_MS)
         try {
-            val result = FileCopier(this, request, notifications::showProgress).copy()
+            val result = FileCopier(this, request, onProgress = notifications::showProgress).copy()
             notifications.showResult(result)
         } finally {
             if (wakeLock.isHeld) {

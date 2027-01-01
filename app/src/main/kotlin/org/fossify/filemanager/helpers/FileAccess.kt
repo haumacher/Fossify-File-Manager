@@ -38,6 +38,9 @@ interface FileAccess {
         write: (OutputStream) -> Unit
     )
 
+    /** Removes the empty file that can be left if [writeFile] failed to create [name] because of a lost connection. */
+    fun removeRemainder(parentPath: String, name: String)
+
     /** Whether the old content is kept if writing to an existing file fails. */
     val isReplacingAtomic: Boolean
 
