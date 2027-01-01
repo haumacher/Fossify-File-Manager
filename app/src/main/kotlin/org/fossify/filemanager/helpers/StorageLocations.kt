@@ -54,6 +54,7 @@ class StorageLocations(private val context: Context) {
 
         val unnamedSource = SafSource("", treeUri.toString())
         val name = SafClient(context).getDisplayName(unnamedSource)?.takeUnless { it.isBlank() || it == "/" }
+            ?: getRootName(treeUri)
             ?: getProviderName(treeUri)
         return unnamedSource.copy(name = name).also { config.safSources = sources + it }
     }
@@ -158,4 +159,15 @@ fun getRemovableVolumes(context: Context): List<RemovableVolume> {
 
 private fun StorageVolume.isMounted(): Boolean {
     return state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY
+}
+
+/**
+ * Only the system is allowed to read the titles of a provider's roots. But providers serving several file systems
+ * commonly use document IDs like `<file system>:<path>`, e.g. RSAF with `<remote>:` for the root of a remote.
+ */
+private fun getRootName(treeUri: Uri): String? {
+    return DocumentsContract.getTreeDocumentId(treeUri)
+        .takeIf { it.endsWith(':') }
+        ?.dropLast(1)
+        ?.takeUnless { it.isBlank() || '/' in it || ':' in it }
 }

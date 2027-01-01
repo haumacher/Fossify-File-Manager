@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Parcelable
 import android.util.AttributeSet
+import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.GridLayoutManager
@@ -676,7 +677,8 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
 
     override fun locationLongClicked(location: StorageLocation, view: View): Boolean {
         val source = location.safSource ?: return false
-        PopupMenu(context, view).apply {
+        // the default theme can lead to white text on a white background
+        PopupMenu(ContextThemeWrapper(context, context.getPopupMenuTheme()), view).apply {
             menu.add(R.string.rename).setOnMenuItemClickListener {
                 renameSource(source)
                 true
