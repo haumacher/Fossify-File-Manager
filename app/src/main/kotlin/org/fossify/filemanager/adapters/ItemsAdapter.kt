@@ -29,6 +29,11 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.bumptech.glide.request.RequestOptions
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import com.stericson.RootTools.RootTools
+import java.io.BufferedInputStream
+import java.io.Closeable
+import java.io.File
+import java.util.LinkedList
+import java.util.Locale
 import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.io.inputstream.ZipInputStream
 import net.lingala.zip4j.io.outputstream.ZipOutputStream
@@ -37,7 +42,6 @@ import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
 import org.fossify.commons.dialogs.ConfirmationDialog
-import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.dialogs.PropertiesDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.dialogs.RenameDialog
@@ -57,7 +61,6 @@ import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAndroidSAFFileItems
 import org.fossify.commons.extensions.getAndroidSAFUri
 import org.fossify.commons.extensions.getColoredDrawableWithColor
-import org.fossify.commons.extensions.getDefaultCopyDestinationPath
 import org.fossify.commons.extensions.getDocumentFile
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.getFileCount
@@ -68,6 +71,7 @@ import org.fossify.commons.extensions.getIsPathDirectory
 import org.fossify.commons.extensions.getMimeType
 import org.fossify.commons.extensions.getParentPath
 import org.fossify.commons.extensions.getProperSize
+import org.fossify.commons.extensions.getSafDocumentUri
 import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.extensions.getTimeFormat
 import org.fossify.commons.extensions.handleDeletePasswordProtection
@@ -82,9 +86,11 @@ import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
 import org.fossify.commons.helpers.CONFLICT_SKIP
+import org.fossify.commons.helpers.SafThumbnail
 import org.fossify.commons.helpers.VIEW_TYPE_LIST
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.getFilePlaceholderDrawables
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.models.RadioItem
 import org.fossify.commons.views.MyRecyclerView
@@ -97,10 +103,9 @@ import org.fossify.filemanager.databinding.ItemFileDirListBinding
 import org.fossify.filemanager.databinding.ItemFileGridBinding
 import org.fossify.filemanager.databinding.ItemSectionBinding
 import org.fossify.filemanager.dialogs.CompressAsDialog
-import org.fossify.filemanager.dialogs.PickFolderDialog
+import org.fossify.commons.dialogs.PickFolderDialog
 import org.fossify.filemanager.dialogs.RenameFileDialog
 import org.fossify.filemanager.extensions.config
-import org.fossify.filemanager.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.extensions.isZipFile
 import org.fossify.filemanager.extensions.setAs
@@ -108,7 +113,7 @@ import org.fossify.filemanager.extensions.setLastModified
 import org.fossify.filemanager.extensions.sharePaths
 import org.fossify.filemanager.extensions.toggleItemVisibility
 import org.fossify.filemanager.extensions.tryOpenPathIntent
-import org.fossify.filemanager.helpers.CopyStarter
+import org.fossify.commons.helpers.CopyStarter
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_OTHER
@@ -116,14 +121,8 @@ import org.fossify.filemanager.helpers.OPEN_AS_TEXT
 import org.fossify.filemanager.helpers.OPEN_AS_VIDEO
 import org.fossify.filemanager.helpers.RootHelpers
 import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
-import org.fossify.filemanager.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
-import java.io.BufferedInputStream
-import java.io.Closeable
-import java.io.File
-import java.util.LinkedList
-import java.util.Locale
 
 class ItemsAdapter(
     activity: SimpleActivity,
@@ -200,16 +199,23 @@ class ItemsAdapter(
         val supportedActions = listOf(
             R.id.cab_confirm_selection,
             R.id.cab_delete,
+            R.id.cab_properties,
             R.id.cab_rename,
             R.id.cab_share,
             R.id.cab_open_with,
             R.id.cab_open_as,
             R.id.cab_copy_to,
+            R.id.cab_move_to,
             R.id.cab_select_all
         )
 
         menu.children.filter { it.itemId !in supportedActions }.forEach { it.isVisible = false }
-        menu.findItem(R.id.cab_rename).isVisible = isOneItemSelected()
+        // providers decide per document what can be done with it
+        val documents = listItems.filter { selectedKeys.contains(it.path.hashCode()) }.mapNotNull { it.document }
+        val canDelete = documents.all { it.canDelete }
+        menu.findItem(R.id.cab_delete).isVisible = canDelete
+        menu.findItem(R.id.cab_move_to).isVisible = canDelete
+        menu.findItem(R.id.cab_rename).isVisible = isOneItemSelected() && documents.all { it.canRename }
         // sharing folders would require fetching their whole content first
         menu.findItem(R.id.cab_share).isVisible = getSelectedFileDirItems().none { it.isDirectory }
     }
@@ -546,34 +552,24 @@ class ItemsAdapter(
         }
     }
 
-    private fun copyTo() {
+    private fun copyTo() = copyMoveTo(isCopyOperation = true)
+
+    private fun moveTo() = copyMoveTo(isCopyOperation = false)
+
+    private fun copyMoveTo(isCopyOperation: Boolean) {
         val files = getSelectedFileDirItems()
         val hasSafFiles = files.any { it.path.isSafPath() }
         PickFolderDialog(
             activity = activity,
             currentPath = files[0].getParentPath(),
-            isRootAllowed = !hasSafFiles
+            isRootAllowed = config.enableRootAccess && !hasSafFiles,
+            showHidden = config.shouldShowHidden()
         ) { destination ->
             if (hasSafFiles || destination.isSafPath()) {
-                CopyStarter(activity, files, destination) { finishActMode() }.start()
+                CopyStarter(activity, files, destination, isMove = !isCopyOperation) { finishActMode() }.start()
             } else {
-                copyMoveLocalFiles(files, destination, isCopyOperation = true)
+                copyMoveLocalFiles(files, destination, isCopyOperation)
             }
-        }
-    }
-
-    private fun moveTo() {
-        val files = getSelectedFileDirItems()
-        FilePickerDialog(
-            activity = activity,
-            currPath = activity.getDefaultCopyDestinationPath(config.shouldShowHidden(), files[0].getParentPath()),
-            pickFile = false,
-            showHidden = config.shouldShowHidden(),
-            showFAB = true,
-            canAddShowHiddenButton = true,
-            showFavoritesButton = true
-        ) {
-            copyMoveLocalFiles(files, it, isCopyOperation = false)
         }
     }
 
@@ -1164,8 +1160,9 @@ class ItemsAdapter(
             return
         }
 
-        if (listItem.path.isSafPath()) {
-            // loading a preview would fetch the whole file
+        val isDocument = listItem.path.isSafPath()
+        if (isDocument && listItem.document?.hasThumbnail != true) {
+            // loading the document itself would fetch the whole file
             Glide.with(activity).clear(itemIcon)
             itemIcon.setImageDrawable(placeholder)
             return
@@ -1178,7 +1175,7 @@ class ItemsAdapter(
             .transform(CenterCrop(), RoundedCorners(10))
 
         Glide.with(activity)
-            .load(getImagePathToLoad(listItem.path))
+            .load(if (isDocument) SafThumbnail(listItem.path, listItem.modified) else getImagePathToLoad(listItem.path))
             .transition(DrawableTransitionOptions.withCrossFade())
             .apply(options)
             .into(itemIcon)

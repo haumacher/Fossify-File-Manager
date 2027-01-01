@@ -2,13 +2,12 @@ package org.fossify.filemanager.helpers
 
 import android.content.Context
 import android.content.res.Configuration
-import org.fossify.commons.extensions.getInternalStoragePath
-import org.fossify.commons.helpers.BaseConfig
-import org.fossify.filemanager.models.SafSource
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import org.fossify.commons.extensions.getInternalStoragePath
+import org.fossify.commons.extensions.getSafSource
+import org.fossify.commons.helpers.BaseConfig
+import org.fossify.commons.helpers.isSafPath
 
 class Config(context: Context) : BaseConfig(context) {
     companion object {
@@ -32,7 +31,9 @@ class Config(context: Context) : BaseConfig(context) {
     var homeFolder: String
         get(): String {
             var path = prefs.getString(HOME_FOLDER, "")!!
-            if (path.isEmpty() || !File(path).isDirectory) {
+            // whether a folder of a documents provider still exists is not known without asking the provider
+            val isValid = if (path.isSafPath()) getSafSource(path) != null else File(path).isDirectory
+            if (path.isEmpty() || !isValid) {
                 path = context.getInternalStoragePath()
                 homeFolder = path
             }
@@ -66,22 +67,6 @@ class Config(context: Context) : BaseConfig(context) {
         currFavorites.remove(path)
         favorites = currFavorites
     }
-
-    var safSources: List<SafSource>
-        get() {
-            val sources = JSONArray(prefs.getString(SAF_SOURCES, "[]"))
-            return (0 until sources.length()).map { index ->
-                val source = sources.getJSONObject(index)
-                SafSource(source.getString("name"), source.getString("treeUri"))
-            }
-        }
-        set(safSources) {
-            val sources = JSONArray()
-            safSources.forEach {
-                sources.put(JSONObject().put("name", it.name).put("treeUri", it.treeUri))
-            }
-            prefs.edit().putString(SAF_SOURCES, sources.toString()).apply()
-        }
 
     var isRootAvailable: Boolean
         get() = prefs.getBoolean(IS_ROOT_AVAILABLE, false)

@@ -1,6 +1,7 @@
 package org.fossify.filemanager.helpers
 
 import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.commons.models.FileDirItem
 
 /**

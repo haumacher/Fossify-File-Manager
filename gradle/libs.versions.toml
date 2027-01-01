@@ -8,7 +8,10 @@ detektCompose = "0.4.28"
 androidx-swiperefreshlayout = "1.2.0"
 androidx-documentfile = "1.1.0"
 #Fossify
-commons = "7.1.4"
+# A build of the fork https://github.com/haumacher/Fossify-Commons (branch saf-support), that has a tag named like this
+# version. It is not published anywhere, so publish it locally in a checkout of the fork:
+# ./gradlew -PVERSION=7.1.4-saf.2 :commons:publishToMavenLocal
+commons = "7.1.4-saf.2"
 #Other
 autofittextview = "0.2.1"
 gestureviews = "2.9.0"

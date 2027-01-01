@@ -6,6 +6,7 @@ import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
 import org.fossify.commons.extensions.getPopupMenuTheme
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.getReadablePath
 import org.fossify.commons.extensions.setupViewBackground
 import org.fossify.commons.interfaces.RefreshRecyclerViewListener
 import org.fossify.commons.views.MyRecyclerView
@@ -64,7 +65,7 @@ class ManageFavoritesAdapter(
         ItemManageFavoriteBinding.bind(view).apply {
             root.setupViewBackground(activity)
             manageFavoriteTitle.apply {
-                text = favorite
+                text = activity.getReadablePath(favorite)
                 setTextColor(activity.getProperTextColor())
             }
 

@@ -168,7 +168,7 @@
             android:parentActivityName=".activities.SettingsActivity" />
 
         <service
-            android:name=".services.CopyService"
+            android:name="org.fossify.commons.services.CopyService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
