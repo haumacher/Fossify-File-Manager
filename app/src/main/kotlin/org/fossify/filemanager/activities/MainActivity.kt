@@ -15,6 +15,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.viewpager.widget.ViewPager
 import com.stericson.RootTools.RootTools
+import java.io.File
 import me.grantland.widget.AutofitHelper
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.appLaunched
@@ -27,14 +28,16 @@ import org.fossify.commons.extensions.getFilePublicUri
 import org.fossify.commons.extensions.getMimeType
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.getReadablePath
 import org.fossify.commons.extensions.getRealPathFromURI
+import org.fossify.commons.extensions.getSafDocumentUri
+import org.fossify.commons.extensions.getSafSource
 import org.fossify.commons.extensions.getStorageDirectories
 import org.fossify.commons.extensions.getTimeFormat
 import org.fossify.commons.extensions.handleHiddenFolderPasswordProtection
 import org.fossify.commons.extensions.hasOTGConnected
 import org.fossify.commons.extensions.hasPermission
 import org.fossify.commons.extensions.hideKeyboard
-import org.fossify.commons.extensions.humanizePath
 import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.commons.extensions.isPathOnOTG
 import org.fossify.commons.extensions.isPathOnSD
@@ -58,6 +61,7 @@ import org.fossify.commons.helpers.TAB_RECENT_FILES
 import org.fossify.commons.helpers.TAB_STORAGE_ANALYSIS
 import org.fossify.commons.helpers.VIEW_TYPE_GRID
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.commons.models.FAQItem
 import org.fossify.commons.models.RadioItem
 import org.fossify.commons.models.Release
@@ -69,7 +73,6 @@ import org.fossify.filemanager.dialogs.ChangeSortingDialog
 import org.fossify.filemanager.dialogs.ChangeViewTypeDialog
 import org.fossify.filemanager.dialogs.InsertFilenameDialog
 import org.fossify.filemanager.extensions.config
-import org.fossify.commons.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.tryOpenPathIntent
 import org.fossify.filemanager.fragments.ItemsFragment
 import org.fossify.filemanager.fragments.MyViewPagerFragment
@@ -78,9 +81,7 @@ import org.fossify.filemanager.fragments.StorageFragment
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
 import org.fossify.filemanager.helpers.RootHelpers
 import org.fossify.filemanager.helpers.StorageLocations
-import org.fossify.commons.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
-import java.io.File
 
 class MainActivity : SimpleActivity() {
     override var isSearchBarEnabled = true
@@ -208,19 +209,19 @@ class MainActivity : SimpleActivity() {
         val isCreateDocumentIntent = intent.action == Intent.ACTION_CREATE_DOCUMENT
         val currentViewType = config.getFolderViewType(currentFragment.currentPath)
         val favorites = config.favorites
-        val isLocalFolder = currentFragment is ItemsFragment && !currentFragment.currentPath.isSafPath()
+        val isFolder = currentFragment is ItemsFragment
 
         binding.mainMenu.requireToolbar().menu.apply {
             findItem(R.id.sort).isVisible = currentFragment is ItemsFragment
             findItem(R.id.change_view_type).isVisible = currentFragment !is StorageFragment
 
-            findItem(R.id.add_favorite).isVisible = isLocalFolder && !favorites.contains(currentFragment.currentPath)
+            findItem(R.id.add_favorite).isVisible = isFolder && !favorites.contains(currentFragment.currentPath)
             findItem(R.id.remove_favorite).isVisible = currentFragment is ItemsFragment && favorites.contains(currentFragment.currentPath)
             findItem(R.id.go_to_favorite).isVisible = currentFragment is ItemsFragment && favorites.isNotEmpty()
 
             findItem(R.id.toggle_filename).isVisible = currentViewType == VIEW_TYPE_GRID && currentFragment !is StorageFragment
             findItem(R.id.go_home).isVisible = currentFragment is ItemsFragment && currentFragment.currentPath != config.homeFolder
-            findItem(R.id.set_as_home).isVisible = isLocalFolder && currentFragment.currentPath != config.homeFolder
+            findItem(R.id.set_as_home).isVisible = isFolder && currentFragment.currentPath != config.homeFolder
 
             findItem(R.id.temporarily_show_hidden).isVisible = !config.shouldShowHidden() && currentFragment !is StorageFragment
             findItem(R.id.stop_showing_hidden).isVisible = config.temporarilyShowHidden && currentFragment !is StorageFragment
@@ -576,7 +577,7 @@ class MainActivity : SimpleActivity() {
         var currFavoriteIndex = -1
 
         favorites.forEachIndexed { index, path ->
-            val visiblePath = humanizePath(path).replace("/", " / ")
+            val visiblePath = getReadablePath(path).replace("/", " / ")
             items.add(RadioItem(index, visiblePath, path))
             if (path == getCurrentFragment()!!.currentPath) {
                 currFavoriteIndex = index
@@ -655,7 +656,8 @@ class MainActivity : SimpleActivity() {
     private fun checkInvalidFavorites() {
         ensureBackgroundThread {
             config.favorites.forEach {
-                if (!isPathOnOTG(it) && !isPathOnSD(it) && !File(it).exists()) {
+                val isValid = if (it.isSafPath()) config.getSafSource(it) != null else File(it).exists()
+                if (!isPathOnOTG(it) && !isPathOnSD(it) && !isValid) {
                     config.removeFavorite(it)
                 }
             }

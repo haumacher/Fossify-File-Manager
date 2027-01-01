@@ -9,24 +9,24 @@ import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getReadablePath
 import org.fossify.commons.extensions.handleHiddenFolderPasswordProtection
 import org.fossify.commons.extensions.handleLockedFolderOpening
-import org.fossify.commons.extensions.humanizePath
 import org.fossify.commons.extensions.isRestrictedSAFOnlyRoot
 import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.helpers.getFileAccess
+import org.fossify.commons.helpers.getPathSegments
+import org.fossify.commons.helpers.isSafPath
+import org.fossify.commons.helpers.runFileOperation
 import org.fossify.commons.models.RadioItem
 import org.fossify.filemanager.R
 import org.fossify.filemanager.adapters.PickFolderAdapter
 import org.fossify.filemanager.databinding.DialogPickFolderBinding
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.helpers.StorageLocations
-import org.fossify.commons.helpers.getFileAccess
-import org.fossify.commons.helpers.getPathSegments
 import org.fossify.filemanager.helpers.getRootPath
-import org.fossify.commons.helpers.isSafPath
-import org.fossify.commons.helpers.runFileOperation
 import org.fossify.filemanager.models.StorageLocation
 import org.fossify.filemanager.views.LocationBar
 
@@ -174,7 +174,7 @@ class PickFolderDialog(
 
     private fun pickFavorite() {
         val items = config.favorites.mapIndexedTo(ArrayList()) { index, path ->
-            RadioItem(index, activity.humanizePath(path), path)
+            RadioItem(index, activity.getReadablePath(path), path)
         }
         RadioGroupDialog(activity, items, titleId = R.string.go_to_favorite) { open(it.toString()) }
     }
