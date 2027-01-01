@@ -8,6 +8,9 @@ import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.databinding.DialogCreateNewBinding
 import org.fossify.filemanager.helpers.RootHelpers
+import org.fossify.filemanager.helpers.getFileAccess
+import org.fossify.filemanager.helpers.isSafPath
+import org.fossify.filemanager.helpers.runFileOperation
 import java.io.File
 import java.io.IOException
 
@@ -25,7 +28,11 @@ class CreateNewItemDialog(val activity: SimpleActivity, val path: String, val ca
                         val name = binding.itemTitle.value
                         if (name.isEmpty()) {
                             activity.toast(R.string.empty_name)
-                        } else if (name.isAValidFilename()) {
+                        } else if (!name.isAValidFilename()) {
+                            activity.toast(R.string.invalid_name)
+                        } else if (path.isSafPath()) {
+                            createAtProvider(name, alertDialog)
+                        } else {
                             val newPath = "$path/$name"
                             if (activity.getDoesFilePathExist(newPath)) {
                                 activity.toast(R.string.name_taken)
@@ -41,12 +48,44 @@ class CreateNewItemDialog(val activity: SimpleActivity, val path: String, val ca
                                     callback(it)
                                 }
                             }
-                        } else {
-                            activity.toast(R.string.invalid_name)
                         }
                     })
                 }
             }
+    }
+
+    /** Documents providers have no paths to check or create, so the folder is asked for its content instead. */
+    private fun createAtProvider(name: String, alertDialog: AlertDialog) {
+        val isDirectory = binding.dialogRadioGroup.checkedRadioButtonId == R.id.dialog_radio_directory
+        val okButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        // the provider may take a while, a second tap must not create another item
+        okButton.isEnabled = false
+        activity.runFileOperation(
+            operation = {
+                val access = getFileAccess(activity, path)
+                val isNameTaken = access.listFiles(path).any { access.getNameKey(it.name) == access.getNameKey(name) }
+                if (!isNameTaken) {
+                    if (isDirectory) {
+                        access.createFolder(path, name)
+                    } else {
+                        access.writeFile(path, name, existing = null, modified = 0) {}
+                    }
+                }
+                !isNameTaken
+            },
+            onSuccess = { wasCreated ->
+                if (wasCreated) {
+                    success(alertDialog)
+                } else {
+                    okButton.isEnabled = true
+                    activity.toast(R.string.name_taken)
+                }
+            },
+            onFailure = {
+                okButton.isEnabled = true
+                activity.showErrorToast(it)
+            }
+        )
     }
 
     private fun createDirectory(path: String, alertDialog: AlertDialog, callback: (Boolean) -> Unit) {

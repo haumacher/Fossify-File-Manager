@@ -652,8 +652,8 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         val segments = getCurrentPathSegments()
         binding.locationBar.update(locations, getRootPath(currentPath), isCollapsed = segments.isNotEmpty())
         binding.pathBar.update(segments)
-        // creating files is not supported by documents providers yet
-        binding.itemsFab.beGoneIf(currentPath.isSafPath())
+        // the result of a create document request is a file URI, which documents providers do not have
+        binding.itemsFab.beGoneIf(isCreateDocumentIntent && currentPath.isSafPath())
     }
 
     private fun getCurrentPathSegments(): List<PathSegment> {
