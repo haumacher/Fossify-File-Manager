@@ -649,8 +649,9 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     }
 
     private fun updateLocationViews() {
-        binding.locationBar.update(locations, getRootPath(currentPath))
-        binding.pathBar.update(getCurrentPathSegments())
+        val segments = getCurrentPathSegments()
+        binding.locationBar.update(locations, getRootPath(currentPath), isCollapsed = segments.isNotEmpty())
+        binding.pathBar.update(segments)
         // creating files is not supported by documents providers yet
         binding.itemsFab.beGoneIf(currentPath.isSafPath())
     }

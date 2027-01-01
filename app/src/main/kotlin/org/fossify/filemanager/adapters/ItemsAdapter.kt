@@ -549,10 +549,9 @@ class ItemsAdapter(
     private fun copyTo() {
         val files = getSelectedFileDirItems()
         val hasSafFiles = files.any { it.path.isSafPath() }
-        val fallbackPath = if (hasSafFiles) config.internalStoragePath else files[0].getParentPath()
         PickFolderDialog(
             activity = activity,
-            currentPath = activity.getDefaultCopyDestinationPath(config.shouldShowHidden(), fallbackPath),
+            currentPath = files[0].getParentPath(),
             isRootAllowed = !hasSafFiles
         ) { destination ->
             if (hasSafFiles || destination.isSafPath()) {
@@ -1139,10 +1138,14 @@ class ItemsAdapter(
 
                 if (listItem.isDirectory) {
                     itemIcon?.setImageDrawable(folderDrawable)
-                    itemDetails?.text = getChildrenCnt(listItem)
+                    val childrenCount = getChildrenCnt(listItem)
+                    itemDetails?.text = childrenCount
+                    // centers the name if there is nothing to be shown below
+                    itemDetails?.beVisibleIf(childrenCount.isNotEmpty())
                     itemDate?.beGone()
                 } else {
                     itemDetails?.text = listItem.size.formatSize()
+                    itemDetails?.beVisible()
                     itemDate?.beVisible()
                     itemDate?.text = getModifiedText(listItem)
 

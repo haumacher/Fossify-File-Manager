@@ -103,8 +103,9 @@ class PickFolderDialog(
 
     private fun updatePath() {
         val rootPath = locations.getRootPath(activity, currentPath)
-        binding.pickFolderLocations.update(locations, rootPath)
-        binding.pickFolderPath.update(getPathSegments(currentPath, rootPath))
+        val segments = getPathSegments(currentPath, rootPath)
+        binding.pickFolderLocations.update(locations, rootPath, isCollapsed = segments.isNotEmpty())
+        binding.pickFolderPath.update(segments)
     }
 
     private fun open(path: String) {

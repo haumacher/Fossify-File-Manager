@@ -46,22 +46,19 @@ class PathBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(cont
     fun refresh() {
         itemsLayout.removeAllViews()
         segments.forEachIndexed { index, segment ->
-            addSegment(segment, isFirst = index == 0, isLast = index == segments.lastIndex)
+            addSegment(segment, isLast = index == segments.lastIndex)
         }
         beVisibleIf(segments.isNotEmpty())
     }
 
-    private fun addSegment(segment: PathSegment, isFirst: Boolean, isLast: Boolean) {
+    private fun addSegment(segment: PathSegment, isLast: Boolean) {
         val color = if (isLast) context.getProperPrimaryColor() else context.getProperTextColor()
         ItemPathSegmentBinding.inflate(inflater, itemsLayout, true).root.apply {
             text = segment.name
             setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getTextSize())
             setTextColor(color)
-            if (!isFirst) {
-                val separator = resources.getColoredDrawableWithColor(R.drawable.ic_chevron_right_vector, color)
-                TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(this, separator, null, null, null)
-            }
-
+            val separator = resources.getColoredDrawableWithColor(R.drawable.ic_chevron_right_vector, color)
+            TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(this, separator, null, null, null)
             if (!isLast) {
                 setOnClickListener { onSegmentClicked?.invoke(segment.path) }
             }

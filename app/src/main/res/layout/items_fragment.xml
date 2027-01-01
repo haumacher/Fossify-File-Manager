@@ -16,21 +16,30 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <org.fossify.filemanager.views.LocationBar
-                android:id="@+id/location_bar"
+            <LinearLayout
+                android:id="@+id/path_holder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/medium_margin"
-                android:paddingHorizontal="@dimen/activity_margin"
-                android:paddingVertical="@dimen/small_margin" />
+                android:orientation="horizontal"
+                android:paddingVertical="@dimen/small_margin">
 
-            <org.fossify.filemanager.views.PathBar
-                android:id="@+id/path_bar"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_below="@+id/location_bar"
-                android:paddingHorizontal="@dimen/activity_margin"
-                android:visibility="gone" />
+                <org.fossify.filemanager.views.LocationBar
+                    android:id="@+id/location_bar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/activity_margin"
+                    android:paddingEnd="0dp" />
+
+                <org.fossify.filemanager.views.PathBar
+                    android:id="@+id/path_bar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="@dimen/activity_margin"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/progress_bar"
@@ -48,7 +57,7 @@
                 android:id="@+id/items_placeholder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/path_bar"
+                android:layout_below="@+id/path_holder"
                 android:layout_centerHorizontal="true"
                 android:alpha="0.8"
                 android:gravity="center"
@@ -78,7 +87,7 @@
                 android:id="@+id/items_swipe_refresh"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/path_bar">
+                android:layout_below="@+id/path_holder">
 
                 <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
                     android:id="@+id/items_fastscroller"

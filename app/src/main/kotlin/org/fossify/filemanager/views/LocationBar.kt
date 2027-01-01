@@ -22,7 +22,10 @@ import org.fossify.filemanager.databinding.ItemLocationAddBinding
 import org.fossify.filemanager.databinding.ItemLocationChipBinding
 import org.fossify.filemanager.models.StorageLocation
 
-/** A row of chips for switching between storage locations, followed by a button for adding new ones. */
+/**
+ * A row of chips for switching between storage locations, followed by a button for adding new ones. Only the selected
+ * one is left while it is collapsed, to make room for the path of the current folder.
+ */
 class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(context, attrs) {
     interface Listener {
         fun locationClicked(location: StorageLocation)
@@ -36,6 +39,7 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
     private val itemsLayout = LinearLayout(context)
     private var locations = emptyList<StorageLocation>()
     private var selectedPath: String? = null
+    private var isCollapsed = false
 
     var listener: Listener? = null
     var isAddingEnabled = true
@@ -47,14 +51,15 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
         addView(itemsLayout, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
-    fun update(locations: List<StorageLocation>, selectedPath: String?) {
-        if (this.locations == locations && this.selectedPath == selectedPath) {
+    fun update(locations: List<StorageLocation>, selectedPath: String?, isCollapsed: Boolean) {
+        if (this.locations == locations && this.selectedPath == selectedPath && this.isCollapsed == isCollapsed) {
             return
         }
 
-        val scrollToSelection = this.selectedPath != selectedPath
+        val scrollToSelection = this.selectedPath != selectedPath || this.isCollapsed != isCollapsed
         this.locations = locations
         this.selectedPath = selectedPath
+        this.isCollapsed = isCollapsed
         refresh()
         if (scrollToSelection) {
             post { scrollToSelection() }
@@ -64,10 +69,14 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
     /** Rebuilds the chips, call it after colors or font sizes have changed. */
     fun refresh() {
         itemsLayout.removeAllViews()
-        locations.forEach { addChip(it) }
-        if (isAddingEnabled) {
+        getVisibleLocations().forEach { addChip(it) }
+        if (isAddingEnabled && !isCollapsed) {
             addAddButton()
         }
+    }
+
+    private fun getVisibleLocations(): List<StorageLocation> {
+        return if (isCollapsed) locations.filter { it.path == selectedPath } else locations
     }
 
     private fun addChip(location: StorageLocation) {
@@ -104,7 +113,7 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
     }
 
     private fun scrollToSelection() {
-        val index = locations.indexOfFirst { it.path == selectedPath }
+        val index = getVisibleLocations().indexOfFirst { it.path == selectedPath }
         val chip = itemsLayout.getChildAt(index) ?: return
         smoothScrollTo(chip.left + (chip.width - width) / 2, 0)
     }
