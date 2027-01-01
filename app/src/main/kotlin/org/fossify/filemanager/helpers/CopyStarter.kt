@@ -31,7 +31,7 @@ class CopyStarter(
     }
 
     private fun requestLocalAccess(callback: () -> Unit) {
-        val localPath = (files.map { it.path } + destination).firstOrNull { !it.isSafPath() }
+        val localPath = (files.map { it.path } + destination).firstOrNull { !it.isSafPath() && !it.isSharedUri() }
         if (localPath == null) {
             callback()
             return

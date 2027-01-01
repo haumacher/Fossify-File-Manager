@@ -30,11 +30,15 @@ import org.fossify.filemanager.helpers.runFileOperation
 import org.fossify.filemanager.models.StorageLocation
 import org.fossify.filemanager.views.LocationBar
 
-/** Lets the user pick a folder of any storage location, including the ones provided by other apps. */
+/**
+ * Lets the user pick a folder of any storage location, including the ones provided by other apps. [onDismissed] is
+ * called whenever the dialog goes away, after [callback] if a folder was picked.
+ */
 class PickFolderDialog(
     private val activity: BaseSimpleActivity,
     private var currentPath: String,
     private val isRootAllowed: Boolean,
+    private val onDismissed: () -> Unit = {},
     private val callback: (path: String) -> Unit
 ) : LocationBar.Listener {
     private val config = activity.config
@@ -76,6 +80,7 @@ class PickFolderDialog(
         activity.getAlertDialogBuilder()
             .setPositiveButton(R.string.ok, null)
             .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener { onDismissed() }
             .apply {
                 activity.setupDialogStuff(binding.root, this, R.string.select_destination) { alertDialog ->
                     dialog = alertDialog

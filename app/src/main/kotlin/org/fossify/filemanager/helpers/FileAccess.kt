@@ -52,7 +52,11 @@ interface FileAccess {
 }
 
 fun getFileAccess(context: Context, path: String): FileAccess {
-    return if (path.isSafPath()) SafFileAccess(context) else LocalFileAccess(context)
+    return when {
+        path.isSafPath() -> SafFileAccess(context)
+        path.isSharedUri() -> SharedFileAccess(context)
+        else -> LocalFileAccess(context)
+    }
 }
 
 /** Runs [operation] in the background and reports back on the main thread, unless the activity is gone by then. */
