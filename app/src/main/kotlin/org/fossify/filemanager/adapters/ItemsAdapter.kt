@@ -103,7 +103,7 @@ import org.fossify.filemanager.databinding.ItemFileDirListBinding
 import org.fossify.filemanager.databinding.ItemFileGridBinding
 import org.fossify.filemanager.databinding.ItemSectionBinding
 import org.fossify.filemanager.dialogs.CompressAsDialog
-import org.fossify.filemanager.dialogs.PickFolderDialog
+import org.fossify.commons.dialogs.PickFolderDialog
 import org.fossify.filemanager.dialogs.RenameFileDialog
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.extensions.isPathOnRoot
@@ -113,7 +113,7 @@ import org.fossify.filemanager.extensions.setLastModified
 import org.fossify.filemanager.extensions.sharePaths
 import org.fossify.filemanager.extensions.toggleItemVisibility
 import org.fossify.filemanager.extensions.tryOpenPathIntent
-import org.fossify.filemanager.helpers.CopyStarter
+import org.fossify.commons.helpers.CopyStarter
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_OTHER
@@ -562,7 +562,8 @@ class ItemsAdapter(
         PickFolderDialog(
             activity = activity,
             currentPath = files[0].getParentPath(),
-            isRootAllowed = !hasSafFiles
+            isRootAllowed = config.enableRootAccess && !hasSafFiles,
+            showHidden = config.shouldShowHidden()
         ) { destination ->
             if (hasSafFiles || destination.isSafPath()) {
                 CopyStarter(activity, files, destination, isMove = !isCopyOperation) { finishActMode() }.start()

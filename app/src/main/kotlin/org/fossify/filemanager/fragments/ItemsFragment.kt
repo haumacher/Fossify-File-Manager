@@ -36,15 +36,15 @@ import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
 import org.fossify.filemanager.helpers.RootHelpers
-import org.fossify.filemanager.helpers.StorageLocations
-import org.fossify.filemanager.helpers.StorageVolumesObserver
+import org.fossify.commons.helpers.StorageLocations
+import org.fossify.commons.helpers.StorageVolumesObserver
 import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
-import org.fossify.filemanager.helpers.getRootPath
+import org.fossify.commons.helpers.getRootPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
-import org.fossify.filemanager.models.StorageLocation
-import org.fossify.filemanager.services.CopyService
-import org.fossify.filemanager.views.LocationBar
+import org.fossify.commons.models.StorageLocation
+import org.fossify.commons.services.CopyService
+import org.fossify.commons.views.LocationBar
 
 class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerFragment<MyViewPagerFragment.ItemsInnerBinding>(context, attributeSet),
     ItemOperationsListener,
@@ -656,7 +656,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
 
     fun refreshLocations() {
         ensureBackgroundThread {
-            val newLocations = StorageLocations(context).load()
+            val newLocations = StorageLocations(context).load(context.config.enableRootAccess)
             post {
                 val currentRoot = getRootPath(currentPath)
                 val wasCurrentRemoved = locations.any { it.path == currentRoot }

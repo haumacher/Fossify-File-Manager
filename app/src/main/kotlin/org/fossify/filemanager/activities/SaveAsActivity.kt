@@ -15,11 +15,12 @@ import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.models.FileDirItem
 import org.fossify.filemanager.R
 import org.fossify.filemanager.databinding.ActivitySaveAsBinding
-import org.fossify.filemanager.dialogs.PickFolderDialog
-import org.fossify.filemanager.helpers.CopyStarter
+import org.fossify.filemanager.extensions.config
+import org.fossify.commons.dialogs.PickFolderDialog
+import org.fossify.commons.helpers.CopyStarter
 import org.fossify.commons.helpers.callProvider
 import org.fossify.commons.helpers.runFileOperation
-import org.fossify.filemanager.services.CopyService
+import org.fossify.commons.services.CopyService
 
 /** Saves a file shared by another app to a folder of any storage location. */
 class SaveAsActivity : SimpleActivity() {
@@ -71,7 +72,7 @@ class SaveAsActivity : SimpleActivity() {
         PickFolderDialog(
             activity = this,
             currentPath = internalStoragePath,
-            isRootAllowed = false,
+            showHidden = config.shouldShowHidden(),
             onDismissed = {
                 if (destination == null) {
                     finish()

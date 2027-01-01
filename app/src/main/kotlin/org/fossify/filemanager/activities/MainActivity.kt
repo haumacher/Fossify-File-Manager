@@ -80,7 +80,7 @@ import org.fossify.filemanager.fragments.RecentsFragment
 import org.fossify.filemanager.fragments.StorageFragment
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
 import org.fossify.filemanager.helpers.RootHelpers
-import org.fossify.filemanager.helpers.StorageLocations
+import org.fossify.commons.helpers.StorageLocations
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 
 class MainActivity : SimpleActivity() {

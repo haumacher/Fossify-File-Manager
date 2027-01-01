@@ -10,7 +10,7 @@ import org.fossify.commons.helpers.isRPlus
 import org.fossify.filemanager.helpers.Config
 import org.fossify.filemanager.helpers.PRIMARY_VOLUME_NAME
 import org.fossify.commons.helpers.getPathSegments
-import org.fossify.filemanager.helpers.getRemovableVolumes
+import org.fossify.commons.helpers.getRemovableVolumes
 import org.fossify.commons.helpers.getSafDocumentId
 import org.fossify.commons.helpers.getSafSourceId
 import org.fossify.commons.helpers.isSafPath

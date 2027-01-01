@@ -24,14 +24,14 @@
                 android:orientation="horizontal"
                 android:paddingVertical="@dimen/small_margin">
 
-                <org.fossify.filemanager.views.LocationBar
+                <org.fossify.commons.views.LocationBar
                     android:id="@+id/location_bar"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:paddingStart="@dimen/activity_margin"
                     android:paddingEnd="0dp" />
 
-                <org.fossify.filemanager.views.PathBar
+                <org.fossify.commons.views.PathBar
                     android:id="@+id/path_bar"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
