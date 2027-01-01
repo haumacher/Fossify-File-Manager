@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import org.fossify.commons.extensions.getInternalStoragePath
 import org.fossify.commons.helpers.BaseConfig
-import org.fossify.filemanager.models.SafSource
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
@@ -66,22 +63,6 @@ class Config(context: Context) : BaseConfig(context) {
         currFavorites.remove(path)
         favorites = currFavorites
     }
-
-    var safSources: List<SafSource>
-        get() {
-            val sources = JSONArray(prefs.getString(SAF_SOURCES, "[]"))
-            return (0 until sources.length()).map { index ->
-                val source = sources.getJSONObject(index)
-                SafSource(source.getString("name"), source.getString("treeUri"))
-            }
-        }
-        set(safSources) {
-            val sources = JSONArray()
-            safSources.forEach {
-                sources.put(JSONObject().put("name", it.name).put("treeUri", it.treeUri))
-            }
-            prefs.edit().putString(SAF_SOURCES, sources.toString()).apply()
-        }
 
     var isRootAvailable: Boolean
         get() = prefs.getBoolean(IS_ROOT_AVAILABLE, false)

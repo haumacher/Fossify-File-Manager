@@ -69,7 +69,7 @@ import org.fossify.filemanager.dialogs.ChangeSortingDialog
 import org.fossify.filemanager.dialogs.ChangeViewTypeDialog
 import org.fossify.filemanager.dialogs.InsertFilenameDialog
 import org.fossify.filemanager.extensions.config
-import org.fossify.filemanager.extensions.getSafDocumentUri
+import org.fossify.commons.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.tryOpenPathIntent
 import org.fossify.filemanager.fragments.ItemsFragment
 import org.fossify.filemanager.fragments.MyViewPagerFragment
@@ -78,7 +78,7 @@ import org.fossify.filemanager.fragments.StorageFragment
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
 import org.fossify.filemanager.helpers.RootHelpers
 import org.fossify.filemanager.helpers.StorageLocations
-import org.fossify.filemanager.helpers.isSafPath
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import java.io.File
 

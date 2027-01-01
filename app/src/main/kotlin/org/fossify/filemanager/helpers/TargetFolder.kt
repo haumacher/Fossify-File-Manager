@@ -2,6 +2,8 @@ package org.fossify.filemanager.helpers
 
 import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.CONFLICT_SKIP
+import org.fossify.commons.helpers.FileAccess
+import org.fossify.commons.helpers.FileEntry
 
 /** Keeps track of the names in use at a folder while files are being copied to it. */
 class TargetFolder(val path: String, private val access: FileAccess, existingFiles: List<FileEntry>) {

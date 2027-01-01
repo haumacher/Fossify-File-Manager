@@ -20,13 +20,13 @@ import org.fossify.filemanager.R
 import org.fossify.filemanager.adapters.PickFolderAdapter
 import org.fossify.filemanager.databinding.DialogPickFolderBinding
 import org.fossify.filemanager.extensions.config
-import org.fossify.filemanager.helpers.FileEntry
+import org.fossify.commons.helpers.FileEntry
 import org.fossify.filemanager.helpers.StorageLocations
-import org.fossify.filemanager.helpers.getFileAccess
-import org.fossify.filemanager.helpers.getPathSegments
+import org.fossify.commons.helpers.getFileAccess
+import org.fossify.commons.helpers.getPathSegments
 import org.fossify.filemanager.helpers.getRootPath
-import org.fossify.filemanager.helpers.isSafPath
-import org.fossify.filemanager.helpers.runFileOperation
+import org.fossify.commons.helpers.isSafPath
+import org.fossify.commons.helpers.runFileOperation
 import org.fossify.filemanager.models.StorageLocation
 import org.fossify.filemanager.views.LocationBar
 

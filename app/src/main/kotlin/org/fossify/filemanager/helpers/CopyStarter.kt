@@ -4,6 +4,11 @@ import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.FileConflictDialog
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.helpers.FileEntry
+import org.fossify.commons.helpers.getFileAccess
+import org.fossify.commons.helpers.isSafPath
+import org.fossify.commons.helpers.isSharedUri
+import org.fossify.commons.helpers.runFileOperation
 import org.fossify.commons.models.FileDirItem
 import org.fossify.filemanager.R
 import org.fossify.filemanager.services.CopyService

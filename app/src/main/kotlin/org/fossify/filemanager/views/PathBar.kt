@@ -15,7 +15,7 @@ import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.getTextSize
 import org.fossify.filemanager.R
 import org.fossify.filemanager.databinding.ItemPathSegmentBinding
-import org.fossify.filemanager.helpers.PathSegment
+import org.fossify.commons.helpers.PathSegment
 
 /** Shows the folders leading from the root of the current storage location to the current folder. */
 class PathBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(context, attrs) {

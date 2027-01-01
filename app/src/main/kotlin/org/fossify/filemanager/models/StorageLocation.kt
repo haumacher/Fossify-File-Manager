@@ -1,6 +1,7 @@
 package org.fossify.filemanager.models
 
 import android.net.Uri
+import org.fossify.commons.models.SafSource
 
 /** An entry point into the file system, shown as a chip above the file list. */
 data class StorageLocation(

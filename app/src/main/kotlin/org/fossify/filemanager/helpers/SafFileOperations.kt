@@ -2,11 +2,15 @@ package org.fossify.filemanager.helpers
 
 import android.provider.DocumentsContract
 import org.fossify.commons.activities.BaseSimpleActivity
+import org.fossify.commons.extensions.getSafDocumentUri
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.helpers.SafDocuments
+import org.fossify.commons.helpers.SafFileAccess
+import org.fossify.commons.helpers.getSafChildPath
+import org.fossify.commons.helpers.runFileOperation
 import org.fossify.commons.models.FileDirItem
 import org.fossify.filemanager.R
-import org.fossify.filemanager.extensions.getSafDocumentUri
 
 /** Modifies files of documents providers. */
 class SafFileOperations(private val activity: BaseSimpleActivity) : FileOperations {

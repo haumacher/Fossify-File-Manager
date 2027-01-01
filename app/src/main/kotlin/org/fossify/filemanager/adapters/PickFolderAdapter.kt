@@ -9,7 +9,7 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.filemanager.R
 import org.fossify.filemanager.databinding.ItemPickFolderBinding
-import org.fossify.filemanager.helpers.FileEntry
+import org.fossify.commons.helpers.FileEntry
 
 class PickFolderAdapter(
     private val activity: Activity,

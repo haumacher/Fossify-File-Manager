@@ -100,7 +100,7 @@ import org.fossify.filemanager.dialogs.CompressAsDialog
 import org.fossify.filemanager.dialogs.PickFolderDialog
 import org.fossify.filemanager.dialogs.RenameFileDialog
 import org.fossify.filemanager.extensions.config
-import org.fossify.filemanager.extensions.getSafDocumentUri
+import org.fossify.commons.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.extensions.isZipFile
 import org.fossify.filemanager.extensions.setAs
@@ -116,7 +116,7 @@ import org.fossify.filemanager.helpers.OPEN_AS_TEXT
 import org.fossify.filemanager.helpers.OPEN_AS_VIDEO
 import org.fossify.filemanager.helpers.RootHelpers
 import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
-import org.fossify.filemanager.helpers.isSafPath
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
 import java.io.BufferedInputStream

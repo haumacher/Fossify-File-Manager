@@ -8,14 +8,18 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import java.io.File
 import org.fossify.commons.extensions.getBasePath
 import org.fossify.commons.extensions.internalStoragePath
+import org.fossify.commons.helpers.SafClient
+import org.fossify.commons.helpers.getSafRootPath
+import org.fossify.commons.helpers.getSafSourceId
 import org.fossify.commons.helpers.isRPlus
+import org.fossify.commons.helpers.isSafPath
+import org.fossify.commons.models.SafSource
 import org.fossify.filemanager.R
 import org.fossify.filemanager.extensions.config
-import org.fossify.filemanager.models.SafSource
 import org.fossify.filemanager.models.StorageLocation
-import java.io.File
 
 /** Collects everything that can be browsed: internal storage, mounted volumes and folders of documents providers. */
 class StorageLocations(private val context: Context) {

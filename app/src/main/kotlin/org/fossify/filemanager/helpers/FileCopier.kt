@@ -1,13 +1,6 @@
 package org.fossify.filemanager.helpers
 
 import android.content.Context
-import org.fossify.commons.extensions.formatSize
-import org.fossify.commons.extensions.getAvailableStorageB
-import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
-import org.fossify.commons.helpers.CONFLICT_MERGE
-import org.fossify.commons.helpers.CONFLICT_OVERWRITE
-import org.fossify.commons.helpers.CONFLICT_SKIP
-import org.fossify.filemanager.R
 import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
@@ -16,6 +9,17 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CancellationException
+import org.fossify.commons.extensions.formatSize
+import org.fossify.commons.extensions.getAvailableStorageB
+import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
+import org.fossify.commons.helpers.CONFLICT_MERGE
+import org.fossify.commons.helpers.CONFLICT_OVERWRITE
+import org.fossify.commons.helpers.CONFLICT_SKIP
+import org.fossify.commons.helpers.FileEntry
+import org.fossify.commons.helpers.callProvider
+import org.fossify.commons.helpers.getFileAccess
+import org.fossify.commons.helpers.isSafPath
+import org.fossify.filemanager.R
 
 class CopyRequest(
     val files: List<FileEntry>,

@@ -4,11 +4,13 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.core.content.FileProvider
+import java.io.File
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.getFilenameFromPath
-import org.fossify.commons.extensions.getMimeTypeFromUri
 import org.fossify.commons.extensions.getMimeType
+import org.fossify.commons.extensions.getMimeTypeFromUri
 import org.fossify.commons.extensions.getParentPath
+import org.fossify.commons.extensions.getSafDocumentUri
 import org.fossify.commons.extensions.launchActivityIntent
 import org.fossify.commons.extensions.openPathIntent
 import org.fossify.commons.extensions.renameFile
@@ -18,6 +20,7 @@ import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.tryGenericMimeType
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.filemanager.BuildConfig
 import org.fossify.filemanager.R
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
@@ -25,8 +28,6 @@ import org.fossify.filemanager.helpers.OPEN_AS_DEFAULT
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_TEXT
 import org.fossify.filemanager.helpers.OPEN_AS_VIDEO
-import org.fossify.filemanager.helpers.isSafPath
-import java.io.File
 
 fun Activity.sharePaths(paths: ArrayList<String>) {
     sharePathsIntent(paths, BuildConfig.APPLICATION_ID)

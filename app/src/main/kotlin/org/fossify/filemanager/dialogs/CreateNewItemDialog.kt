@@ -8,9 +8,9 @@ import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.databinding.DialogCreateNewBinding
 import org.fossify.filemanager.helpers.RootHelpers
-import org.fossify.filemanager.helpers.getFileAccess
-import org.fossify.filemanager.helpers.isSafPath
-import org.fossify.filemanager.helpers.runFileOperation
+import org.fossify.commons.helpers.getFileAccess
+import org.fossify.commons.helpers.isSafPath
+import org.fossify.commons.helpers.runFileOperation
 import java.io.File
 import java.io.IOException
 
