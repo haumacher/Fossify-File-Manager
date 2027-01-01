@@ -38,6 +38,28 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      # The app depends on a build of the fork of the commons library, which is not published anywhere. Its version is
+      # the name of the tag to build.
+      - name: Read version of commons library
+        run: |
+          COMMONS_VERSION=$(sed -n 's/^commons = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          if [[ -z "$COMMONS_VERSION" ]]; then
+            echo "::error::No version of the commons library found in gradle/libs.versions.toml."
+            exit 1
+          fi
+          echo "COMMONS_VERSION=$COMMONS_VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ github.repository_owner }}/Fossify-Commons
+          ref: ${{ env.COMMONS_VERSION }}
+          path: commons-fork
+          persist-credentials: false
+
+      - name: Build commons library
+        working-directory: commons-fork
+        run: ./gradlew -PVERSION="$COMMONS_VERSION" :commons:publishToMavenLocal
+
       - name: Set version
         run: |
           VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
