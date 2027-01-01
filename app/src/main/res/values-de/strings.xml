@@ -38,6 +38,9 @@
     <string name="others">Andere</string>
     <string name="storage_free">frei</string>
     <string name="total_storage">Gesamter Speicherplatz: %s</string>
+    <string name="add_storage_location">Cloud- oder Netzwerkordner hinzufügen</string>
+    <string name="storage_location_removal_confirmation">\"%s\" aus der Dateiverwaltung entfernen? Es werden keine Dateien gelöscht.</string>
+    <string name="storage_location_access_lost">Der Zugriff auf diesen Ordner ist nicht mehr erlaubt. Tippe auf seine Schaltfläche, um ihn erneut zu erlauben.</string>
     <string name="enable_root_access">Root-Zugriff erlauben</string>
     <string name="press_back_twice">Zweimaliges Drücken von Zurück ist erforderlich, um die App zu verlassen</string>
     <string name="videos">Videos</string>

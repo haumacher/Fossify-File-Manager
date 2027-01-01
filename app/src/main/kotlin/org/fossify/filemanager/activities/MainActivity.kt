@@ -1,14 +1,18 @@
 package org.fossify.filemanager.activities
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
+import android.provider.DocumentsContract
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.viewpager.widget.ViewPager
 import com.stericson.RootTools.RootTools
 import me.grantland.widget.AutofitHelper
@@ -38,6 +42,7 @@ import org.fossify.commons.extensions.launchMoreAppsFromUsIntent
 import org.fossify.commons.extensions.onGlobalLayout
 import org.fossify.commons.extensions.onTabSelectionChanged
 import org.fossify.commons.extensions.sdCardPath
+import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateBottomTabItemColors
 import org.fossify.commons.extensions.viewBinding
@@ -64,6 +69,7 @@ import org.fossify.filemanager.dialogs.ChangeSortingDialog
 import org.fossify.filemanager.dialogs.ChangeViewTypeDialog
 import org.fossify.filemanager.dialogs.InsertFilenameDialog
 import org.fossify.filemanager.extensions.config
+import org.fossify.filemanager.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.tryOpenPathIntent
 import org.fossify.filemanager.fragments.ItemsFragment
 import org.fossify.filemanager.fragments.MyViewPagerFragment
@@ -71,6 +77,8 @@ import org.fossify.filemanager.fragments.RecentsFragment
 import org.fossify.filemanager.fragments.StorageFragment
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
 import org.fossify.filemanager.helpers.RootHelpers
+import org.fossify.filemanager.helpers.StorageLocations
+import org.fossify.filemanager.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import java.io.File
 
@@ -83,6 +91,14 @@ class MainActivity : SimpleActivity() {
     }
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
+
+    private val pickStorageLocationLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val treeUri = result.data?.data
+            if (result.resultCode == Activity.RESULT_OK && treeUri != null) {
+                addStorageLocation(treeUri, result.data!!.flags)
+            }
+        }
 
     private var wasBackJustPressed = false
     private var mTabsToShow = ArrayList<Int>()
@@ -168,7 +184,7 @@ class MainActivity : SimpleActivity() {
             return true
         } else if (currentFragment is RecentsFragment || currentFragment is StorageFragment) {
             return false
-        } else if ((currentFragment as ItemsFragment).getBreadcrumbs().getItemCount() <= 1) {
+        } else if ((currentFragment as ItemsFragment).getParentFolder() == null) {
             if (!wasBackJustPressed && config.pressBackTwice) {
                 wasBackJustPressed = true
                 toast(R.string.press_back_again)
@@ -182,8 +198,7 @@ class MainActivity : SimpleActivity() {
                 return true
             }
         } else {
-            currentFragment.getBreadcrumbs().removeBreadcrumb()
-            openPath(currentFragment.getBreadcrumbs().getLastItem().path)
+            currentFragment.getParentFolder()?.let { openPath(it) }
             return true
         }
     }
@@ -193,18 +208,19 @@ class MainActivity : SimpleActivity() {
         val isCreateDocumentIntent = intent.action == Intent.ACTION_CREATE_DOCUMENT
         val currentViewType = config.getFolderViewType(currentFragment.currentPath)
         val favorites = config.favorites
+        val isLocalFolder = currentFragment is ItemsFragment && !currentFragment.currentPath.isSafPath()
 
         binding.mainMenu.requireToolbar().menu.apply {
             findItem(R.id.sort).isVisible = currentFragment is ItemsFragment
             findItem(R.id.change_view_type).isVisible = currentFragment !is StorageFragment
 
-            findItem(R.id.add_favorite).isVisible = currentFragment is ItemsFragment && !favorites.contains(currentFragment.currentPath)
+            findItem(R.id.add_favorite).isVisible = isLocalFolder && !favorites.contains(currentFragment.currentPath)
             findItem(R.id.remove_favorite).isVisible = currentFragment is ItemsFragment && favorites.contains(currentFragment.currentPath)
             findItem(R.id.go_to_favorite).isVisible = currentFragment is ItemsFragment && favorites.isNotEmpty()
 
             findItem(R.id.toggle_filename).isVisible = currentViewType == VIEW_TYPE_GRID && currentFragment !is StorageFragment
             findItem(R.id.go_home).isVisible = currentFragment is ItemsFragment && currentFragment.currentPath != config.homeFolder
-            findItem(R.id.set_as_home).isVisible = currentFragment is ItemsFragment && currentFragment.currentPath != config.homeFolder
+            findItem(R.id.set_as_home).isVisible = isLocalFolder && currentFragment.currentPath != config.homeFolder
 
             findItem(R.id.temporarily_show_hidden).isVisible = !config.shouldShowHidden() && currentFragment !is StorageFragment
             findItem(R.id.stop_showing_hidden).isVisible = config.temporarilyShowHidden && currentFragment !is StorageFragment
@@ -459,7 +475,9 @@ class MainActivity : SimpleActivity() {
     private fun openPath(path: String, forceRefresh: Boolean = false) {
         var newPath = path
         val file = File(path)
-        if (config.OTGPath.isNotEmpty() && config.OTGPath == path.trimEnd('/')) {
+        if (path.isSafPath()) {
+            newPath = path
+        } else if (config.OTGPath.isNotEmpty() && config.OTGPath == path.trimEnd('/')) {
             newPath = path
         } else if (file.exists() && !file.isDirectory) {
             newPath = file.parent
@@ -468,6 +486,35 @@ class MainActivity : SimpleActivity() {
         }
 
         getItemsFragment()?.openPath(newPath, forceRefresh)
+    }
+
+    /** Lets the user pick a folder of any installed documents provider, which is then shown as a storage location. */
+    fun pickStorageLocation(initialUri: Uri? = null) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        if (initialUri != null) {
+            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri)
+        }
+
+        try {
+            pickStorageLocationLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            toast(R.string.no_app_found)
+        }
+    }
+
+    private fun addStorageLocation(treeUri: Uri, grantedFlags: Int) {
+        ensureBackgroundThread {
+            try {
+                val source = StorageLocations(this).addSource(treeUri, grantedFlags)
+                runOnUiThread {
+                    getItemsFragment()?.refreshLocations()
+                    openPath(source.rootPath)
+                }
+            } catch (e: SecurityException) {
+                // the provider does not support permanent access
+                showErrorToast(e)
+            }
+        }
     }
 
     private fun goHome() {
@@ -615,9 +662,17 @@ class MainActivity : SimpleActivity() {
         }
     }
 
+    private fun getPublicUri(path: String): Uri? {
+        return if (path.isSafPath()) {
+            getSafDocumentUri(path)
+        } else {
+            getFilePublicUri(File(path), BuildConfig.APPLICATION_ID)
+        }
+    }
+
     fun pickedPath(path: String) {
         val resultIntent = Intent()
-        val uri = getFilePublicUri(File(path), BuildConfig.APPLICATION_ID)
+        val uri = getPublicUri(path)
         val type = path.getMimeType()
         resultIntent.setDataAndType(uri, type)
         resultIntent.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -648,7 +703,7 @@ class MainActivity : SimpleActivity() {
     }
 
     fun pickedRingtone(path: String) {
-        val uri = getFilePublicUri(File(path), BuildConfig.APPLICATION_ID)
+        val uri = getPublicUri(path)
         val type = path.getMimeType()
         Intent().apply {
             setDataAndType(uri, type)
@@ -660,7 +715,7 @@ class MainActivity : SimpleActivity() {
     }
 
     fun pickedPaths(paths: ArrayList<String>) {
-        val newPaths = paths.map { getFilePublicUri(File(it), BuildConfig.APPLICATION_ID) } as ArrayList
+        val newPaths = paths.map { getPublicUri(it) } as ArrayList
         val clipData = ClipData("Attachment", arrayOf(paths.getMimeType()), ClipData.Item(newPaths.removeAt(0)))
 
         newPaths.forEach {

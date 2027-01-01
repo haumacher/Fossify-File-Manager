@@ -4,13 +4,14 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Parcelable
 import android.util.AttributeSet
+import android.view.View
+import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.GridLayoutManager
 import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.dialogs.StoragePickerDialog
+import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.commons.models.FileDirItem
-import org.fossify.commons.views.Breadcrumbs
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.commons.views.MyRecyclerView
 import org.fossify.filemanager.R
@@ -19,17 +20,33 @@ import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.adapters.ItemsAdapter
 import org.fossify.filemanager.databinding.ItemsFragmentBinding
 import org.fossify.filemanager.dialogs.CreateNewItemDialog
+import org.fossify.filemanager.dialogs.RenameLocationDialog
 import org.fossify.filemanager.extensions.config
+import org.fossify.filemanager.extensions.getReadablePath
 import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
+import org.fossify.filemanager.helpers.PathSegment
 import org.fossify.filemanager.helpers.RootHelpers
+import org.fossify.filemanager.helpers.SafClient
+import org.fossify.filemanager.helpers.SafDocument
+import org.fossify.filemanager.helpers.StorageLocations
+import org.fossify.filemanager.helpers.StorageVolumesObserver
+import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
+import org.fossify.filemanager.helpers.getPathSegments
+import org.fossify.filemanager.helpers.getSafRootPath
+import org.fossify.filemanager.helpers.getSafSourceId
+import org.fossify.filemanager.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
+import org.fossify.filemanager.models.SafSource
+import org.fossify.filemanager.models.StorageLocation
+import org.fossify.filemanager.views.LocationBar
 import java.io.File
+import java.io.IOException
 
 class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerFragment<MyViewPagerFragment.ItemsInnerBinding>(context, attributeSet),
     ItemOperationsListener,
-    Breadcrumbs.BreadcrumbsListener {
+    LocationBar.Listener {
     private var showHidden = false
     private var lastSearchedText = ""
     private var scrollStates = HashMap<String, Parcelable>()
@@ -37,6 +54,8 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
 
     private var storedItems = ArrayList<ListItem>()
     private var itemsIgnoringSearch = ArrayList<ListItem>()
+    private var locations = emptyList<StorageLocation>()
+    private val volumesObserver = StorageVolumesObserver(context) { refreshLocations() }
     private lateinit var binding: ItemsFragmentBinding
 
     override fun onFinishInflate() {
@@ -45,11 +64,22 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         innerBinding = ItemsInnerBinding(binding)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        volumesObserver.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        volumesObserver.stop()
+    }
+
     override fun setupFragment(activity: SimpleActivity) {
         if (this.activity == null) {
             this.activity = activity
             binding.apply {
-                breadcrumbs.listener = this@ItemsFragment
+                locationBar.listener = this@ItemsFragment
+                pathBar.onSegmentClicked = { openPath(it) }
                 itemsSwipeRefresh.setOnRefreshListener { refreshFragment() }
                 itemsFab.setOnClickListener {
                     if (isCreateDocumentIntent) {
@@ -76,19 +106,19 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
             progressBar.setIndicatorColor(properPrimaryColor)
             progressBar.trackColor = properPrimaryColor.adjustAlpha(LOWER_ALPHA)
 
-            if (currentPath != "") {
-                breadcrumbs.updateColor(textColor)
-            }
+            locationBar.refresh()
+            pathBar.refresh()
 
             itemsSwipeRefresh.isEnabled = lastSearchedText.isEmpty() && activity?.config?.enablePullToRefresh != false
         }
+
+        refreshLocations()
     }
 
     override fun setupFontSize() {
         getRecyclerAdapter()?.updateFontSizes()
-        if (currentPath != "") {
-            binding.breadcrumbs.updateFontSize(context!!.getTextSize(), false)
-        }
+        binding.locationBar.refresh()
+        binding.pathBar.refresh()
     }
 
     override fun setupDateTimeFormat() {
@@ -113,6 +143,11 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         currentPath = realPath
         showHidden = context!!.config.shouldShowHidden()
         showProgressBar()
+        activity?.runOnUiThread {
+            // loading can take a while, so show right away where we are heading to
+            updateLocationViews()
+            (activity as? MainActivity)?.refreshMenuItems()
+        }
         getItems(currentPath) { originalPath, listItems ->
             if (currentPath != originalPath) {
                 return@getItems
@@ -146,16 +181,12 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     private fun addItems(items: ArrayList<ListItem>, forceRefresh: Boolean = false) {
         activity?.runOnUiThread {
             binding.itemsSwipeRefresh.isRefreshing = false
-            binding.breadcrumbs.setBreadcrumb(currentPath)
+            updateLocationViews()
             if (!forceRefresh && items.hashCode() == storedItems.hashCode()) {
                 return@runOnUiThread
             }
 
             storedItems = items
-            if (binding.itemsList.adapter == null) {
-                binding.breadcrumbs.updateFontSize(context!!.getTextSize(), true)
-            }
-
             ItemsAdapter(activity as SimpleActivity, storedItems, this, binding.itemsList, isPickMultipleIntent, binding.itemsSwipeRefresh) {
                 if ((it as? ListItem)?.isSectionTitle == true) {
                     openDirectory(it.mPath)
@@ -185,7 +216,9 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         ensureBackgroundThread {
             if (activity?.isDestroyed == false && activity?.isFinishing == false) {
                 val config = context!!.config
-                if (context.isRestrictedSAFOnlyRoot(path)) {
+                if (path.isSafPath()) {
+                    getSafItems(path, callback)
+                } else if (context.isRestrictedSAFOnlyRoot(path)) {
                     activity?.runOnUiThread { hideProgressBar() }
                     activity?.handleAndroidSAFDialog(path, openInSystemAppAllowed = true) {
                         if (!it) {
@@ -209,6 +242,55 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                 }
             }
         }
+    }
+
+    private fun getSafItems(path: String, callback: (originalPath: String, items: ArrayList<ListItem>) -> Unit) {
+        fun isActive() = currentPath == path && activity?.isDestroyed == false && activity?.isFinishing == false
+
+        var hasResult = false
+        try {
+            SafClient(context).listChildren(path, ::isActive) { documents, isLoading ->
+                // do not show an empty folder while there is nothing to show yet
+                if (documents.isNotEmpty() || !isLoading) {
+                    hasResult = true
+                    callback(path, getListItemsFromSafDocuments(documents))
+                }
+
+                if (isLoading && isActive()) {
+                    activity?.runOnUiThread { showProgressBar() }
+                }
+            }
+        } catch (_: SecurityException) {
+            if (isActive()) {
+                activity?.toast(R.string.storage_location_access_lost)
+                callback(path, ArrayList())
+                refreshLocations()
+            }
+        } catch (e: IOException) {
+            if (isActive()) {
+                activity?.showErrorToast(e)
+                if (hasResult) {
+                    activity?.runOnUiThread { hideProgressBar() }
+                } else {
+                    callback(path, ArrayList())
+                }
+            }
+        }
+    }
+
+    private fun getListItemsFromSafDocuments(documents: List<SafDocument>): ArrayList<ListItem> {
+        return documents
+            .filter { showHidden || !it.name.startsWith(".") }
+            .filter { document ->
+                wantedMimeTypes.any {
+                    isProperMimeType(it, document.path, document.isDirectory, document.mimeType)
+                }
+            }
+            .mapTo(ArrayList()) {
+                // counting the children would require an additional request per folder
+                val children = if (it.isDirectory) UNKNOWN_CHILDREN_COUNT else 0
+                ListItem(it.path, it.name, it.isDirectory, children, it.size, it.modified, false, false)
+            }
     }
 
     private fun getRegularItemsOf(path: String, callback: (originalPath: String, items: ArrayList<ListItem>) -> Unit) {
@@ -342,13 +424,13 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                         files.forEach {
                             val parent = it.mPath.getParentPath()
                             if (!it.isDirectory && parent != previousParent && context != null) {
-                                val sectionTitle = ListItem(parent, context!!.humanizePath(parent), false, 0, 0, 0, true, false)
+                                val sectionTitle = ListItem(parent, context!!.getReadablePath(parent), false, 0, 0, 0, true, false)
                                 listItems.add(sectionTitle)
                                 previousParent = parent
                             }
 
                             if (it.isDirectory) {
-                                val sectionTitle = ListItem(it.path, context!!.humanizePath(it.path), true, 0, 0, 0, true, false)
+                                val sectionTitle = ListItem(it.path, context!!.getReadablePath(it.path), true, 0, 0, 0, true, false)
                                 listItems.add(sectionTitle)
                                 previousParent = parent
                             }
@@ -378,6 +460,13 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         }
 
         val normalizedText = text.normalizeString()
+        if (path.isSafPath()) {
+            // searching recursively would fetch every single folder from the server
+            return itemsIgnoringSearch.filterTo(files) {
+                !it.isGridTypeDivider && it.mName.normalizeString().contains(normalizedText, true)
+            }
+        }
+
         val sorting = context!!.config.getFolderSorting(path)
         FileDirItem.sorting = context!!.config.getFolderSorting(currentPath)
         val isSortingBySize = sorting and SORT_BY_SIZE != 0
@@ -518,21 +607,102 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         binding.progressBar.hide()
     }
 
-    fun getBreadcrumbs() = binding.breadcrumbs
+    /** The folder containing the current one, or null at the root of a storage location. */
+    fun getParentFolder(): String? {
+        val segments = getCurrentPathSegments()
+        return when (segments.size) {
+            0 -> null
+            1 -> getRootPath(currentPath)
+            else -> segments[segments.lastIndex - 1].path
+        }
+    }
+
+    fun refreshLocations() {
+        ensureBackgroundThread {
+            val newLocations = StorageLocations(context).load()
+            post {
+                val currentRoot = getRootPath(currentPath)
+                val wasCurrentRemoved = locations.any { it.path == currentRoot }
+                        && newLocations.none { it.path == currentRoot }
+                locations = newLocations
+                if (wasCurrentRemoved) {
+                    openPath(context.config.homeFolder)
+                }
+                updateLocationViews()
+            }
+        }
+    }
+
+    private fun updateLocationViews() {
+        binding.locationBar.update(locations, getRootPath(currentPath))
+        binding.pathBar.update(getCurrentPathSegments())
+        // documents providers are supported read only for now
+        binding.itemsFab.beGoneIf(currentPath.isSafPath())
+    }
+
+    private fun getCurrentPathSegments(): List<PathSegment> {
+        return if (currentPath.isEmpty()) emptyList() else getPathSegments(currentPath, getRootPath(currentPath))
+    }
+
+    private fun getRootPath(path: String): String {
+        if (path.isSafPath()) {
+            return getSafRootPath(path.getSafSourceId())
+        }
+
+        return locations
+            .map { it.path }
+            .filter { it != "/" && "$path/".startsWith("$it/") }
+            .maxByOrNull { it.length }
+            ?: path.getBasePath(context)
+    }
 
     override fun toggleFilenameVisibility() {
         getRecyclerAdapter()?.updateDisplayFilenamesInGrid()
     }
 
-    override fun breadcrumbClicked(id: Int) {
-        if (id == 0) {
-            StoragePickerDialog(activity as SimpleActivity, currentPath, context!!.config.enableRootAccess, true) {
-                getRecyclerAdapter()?.finishActMode()
-                openPath(it)
-            }
+    override fun locationClicked(location: StorageLocation) {
+        getRecyclerAdapter()?.finishActMode()
+        if (location.accessRequestUri != null) {
+            (activity as? MainActivity)?.pickStorageLocation(location.accessRequestUri)
         } else {
-            val item = binding.breadcrumbs.getItem(id)
-            openPath(item.path)
+            (activity as? MainActivity)?.openedDirectory()
+            openPath(location.path)
+        }
+    }
+
+    override fun locationLongClicked(location: StorageLocation, view: View): Boolean {
+        val source = location.safSource ?: return false
+        PopupMenu(context, view).apply {
+            menu.add(R.string.rename).setOnMenuItemClickListener {
+                renameSource(source)
+                true
+            }
+            menu.add(R.string.remove).setOnMenuItemClickListener {
+                askRemoveSource(source)
+                true
+            }
+            show()
+        }
+        return true
+    }
+
+    override fun addLocationClicked() {
+        getRecyclerAdapter()?.finishActMode()
+        (activity as? MainActivity)?.pickStorageLocation()
+    }
+
+    private fun renameSource(source: SafSource) {
+        RenameLocationDialog(activity as SimpleActivity, source.name) {
+            StorageLocations(context).renameSource(source, it)
+            refreshLocations()
+        }
+    }
+
+    private fun askRemoveSource(source: SafSource) {
+        val question = context.getString(R.string.storage_location_removal_confirmation, source.name)
+        ConfirmationDialog(activity as SimpleActivity, question) {
+            StorageLocations(context).removeSource(source)
+            refreshLocations()
         }
     }
 

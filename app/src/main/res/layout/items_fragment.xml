@@ -16,15 +16,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <org.fossify.commons.views.Breadcrumbs
-                android:id="@+id/breadcrumbs"
+            <org.fossify.filemanager.views.LocationBar
+                android:id="@+id/location_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/medium_margin"
-                android:paddingStart="@dimen/activity_margin"
-                android:paddingTop="@dimen/small_margin"
-                android:paddingEnd="@dimen/small_margin"
-                android:paddingBottom="@dimen/small_margin" />
+                android:paddingHorizontal="@dimen/activity_margin"
+                android:paddingVertical="@dimen/small_margin" />
+
+            <org.fossify.filemanager.views.PathBar
+                android:id="@+id/path_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_below="@+id/location_bar"
+                android:paddingHorizontal="@dimen/activity_margin"
+                android:visibility="gone" />
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
                 android:id="@+id/progress_bar"
@@ -42,7 +48,7 @@
                 android:id="@+id/items_placeholder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/breadcrumbs"
+                android:layout_below="@+id/path_bar"
                 android:layout_centerHorizontal="true"
                 android:alpha="0.8"
                 android:gravity="center"
@@ -72,7 +78,7 @@
                 android:id="@+id/items_swipe_refresh"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/breadcrumbs">
+                android:layout_below="@+id/path_bar">
 
                 <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
                     android:id="@+id/items_fastscroller"

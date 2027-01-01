@@ -14,6 +14,11 @@
     <queries>
         <package android:name="org.fossify.filemanager.debug" />
         <package android:name="org.fossify.filemanager" />
+
+        <!-- for getting the app names of documents providers -->
+        <intent>
+            <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+        </intent>
     </queries>
 
     <application

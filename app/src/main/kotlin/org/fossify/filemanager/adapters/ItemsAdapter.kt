@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.children
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.viewbinding.ViewBinding
 import com.bumptech.glide.Glide
@@ -98,6 +99,7 @@ import org.fossify.filemanager.databinding.ItemFileGridBinding
 import org.fossify.filemanager.databinding.ItemSectionBinding
 import org.fossify.filemanager.dialogs.CompressAsDialog
 import org.fossify.filemanager.extensions.config
+import org.fossify.filemanager.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.extensions.isZipFile
 import org.fossify.filemanager.extensions.setAs
@@ -111,6 +113,8 @@ import org.fossify.filemanager.helpers.OPEN_AS_OTHER
 import org.fossify.filemanager.helpers.OPEN_AS_TEXT
 import org.fossify.filemanager.helpers.OPEN_AS_VIDEO
 import org.fossify.filemanager.helpers.RootHelpers
+import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
+import org.fossify.filemanager.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
 import java.io.BufferedInputStream
@@ -182,8 +186,28 @@ class ItemsAdapter(
             findItem(R.id.cab_create_shortcut).isVisible = isOneItemSelected()
 
             checkHideBtnVisibility(this)
+            if (isSafFolder()) {
+                hideUnsupportedSafActions(this)
+            }
         }
     }
+
+    // documents providers are supported read only for now
+    private fun hideUnsupportedSafActions(menu: Menu) {
+        val supportedActions = listOf(
+            R.id.cab_confirm_selection,
+            R.id.cab_share,
+            R.id.cab_open_with,
+            R.id.cab_open_as,
+            R.id.cab_select_all
+        )
+
+        menu.children.filter { it.itemId !in supportedActions }.forEach { it.isVisible = false }
+        // sharing folders would require fetching their whole content first
+        menu.findItem(R.id.cab_share).isVisible = getSelectedFileDirItems().none { it.isDirectory }
+    }
+
+    private fun isSafFolder() = listItems.firstOrNull { !it.isGridTypeDivider }?.path?.isSafPath() == true
 
     override fun actionItemPressed(id: Int) {
         if (selectedKeys.isEmpty()) {
@@ -351,8 +375,17 @@ class ItemsAdapter(
         val selectedItems = getSelectedFileDirItems()
         val paths = ArrayList<String>(selectedItems.size)
         selectedItems.forEach {
-            addFileUris(it.path, paths)
+            if (it.path.isSafPath()) {
+                activity.getSafDocumentUri(it.path)?.let { uri -> paths.add(uri.toString()) }
+            } else {
+                addFileUris(it.path, paths)
+            }
         }
+
+        if (paths.isEmpty()) {
+            return
+        }
+
         activity.sharePaths(paths)
     }
 
@@ -1084,12 +1117,25 @@ class ItemsAdapter(
                 } else {
                     itemDetails?.text = listItem.size.formatSize()
                     itemDate?.beVisible()
-                    itemDate?.text = listItem.modified.formatDate(activity, dateFormat, timeFormat)
+                    itemDate?.text = if (listItem.modified > 0) {
+                        listItem.modified.formatDate(activity, dateFormat, timeFormat)
+                    } else {
+                        ""
+                    }
 
                     val drawable = fileDrawables.getOrElse(
                         key = fileName.substringAfterLast(".").lowercase(Locale.getDefault()),
                         defaultValue = { fileDrawable }
                     )
+                    if (listItem.path.isSafPath()) {
+                        // loading a preview would fetch the whole file
+                        itemIcon?.let {
+                            Glide.with(activity).clear(it)
+                            it.setImageDrawable(drawable)
+                        }
+                        return
+                    }
+
                     val options = RequestOptions()
                         .signature(listItem.getKey())
                         .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
@@ -1111,6 +1157,10 @@ class ItemsAdapter(
 
     private fun getChildrenCnt(item: FileDirItem): String {
         val children = item.children
+        if (children == UNKNOWN_CHILDREN_COUNT) {
+            return ""
+        }
+
         return activity.resources.getQuantityString(R.plurals.items, children, children)
     }
 

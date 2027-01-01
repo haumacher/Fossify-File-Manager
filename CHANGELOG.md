@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Added chips for switching between internal storage, SD cards and USB drives
+- Added read-only access to cloud and network folders provided by other apps
 
 ## [1.6.5] - 2026-11-18
 ### Changed

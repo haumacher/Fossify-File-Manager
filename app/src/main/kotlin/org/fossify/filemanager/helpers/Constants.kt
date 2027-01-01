@@ -7,6 +7,7 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.filemanager.models.ListItem
 
 const val MAX_COLUMN_COUNT = 15
+const val UNKNOWN_CHILDREN_COUNT = -1
 
 // shared preferences
 const val SHOW_HIDDEN = "show_hidden"
@@ -21,6 +22,7 @@ const val FILE_COLUMN_CNT = "file_column_cnt"
 const val FILE_LANDSCAPE_COLUMN_CNT = "file_landscape_column_cnt"
 const val DISPLAY_FILE_NAMES = "display_file_names"
 const val SHOW_TABS = "show_tabs"
+const val SAF_SOURCES = "saf_sources"
 const val WAS_STORAGE_ANALYSIS_TAB_ADDED = "was_storage_analysis_tab_added"
 
 // open as

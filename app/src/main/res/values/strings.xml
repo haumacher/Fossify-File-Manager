@@ -53,6 +53,11 @@
     <string name="storage_free">free</string>
     <string name="total_storage">Total storage: %s</string>
 
+    <!-- Storage locations -->
+    <string name="add_storage_location">Add a cloud or network folder</string>
+    <string name="storage_location_removal_confirmation">Remove \"%s\" from the file manager? No files will be deleted.</string>
+    <string name="storage_location_access_lost">Access to this folder is no longer granted. Tap its button to grant it again.</string>
+
     <!-- Settings -->
     <string name="enable_root_access">Enable root access</string>
     <string name="press_back_twice">Require pressing Back twice to leave the app</string>

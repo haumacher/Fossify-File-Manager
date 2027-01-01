@@ -75,11 +75,15 @@ abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(c
         }
     }
 
-    protected fun isProperMimeType(wantedMimeType: String, path: String, isDirectory: Boolean): Boolean {
+    protected fun isProperMimeType(
+        wantedMimeType: String,
+        path: String,
+        isDirectory: Boolean,
+        fileMimeType: String = path.getMimeType()
+    ): Boolean {
         return if (wantedMimeType.isEmpty() || wantedMimeType == "*/*" || isDirectory) {
             true
         } else {
-            val fileMimeType = path.getMimeType()
             if (wantedMimeType.endsWith("/*")) {
                 fileMimeType.substringBefore("/").equals(wantedMimeType.substringBefore("/"), true)
             } else {
