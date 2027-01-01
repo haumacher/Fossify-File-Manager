@@ -56,11 +56,12 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     private var storedItems = ArrayList<ListItem>()
     private var itemsIgnoringSearch = ArrayList<ListItem>()
     private var locations = emptyList<StorageLocation>()
-    private val copyListener = CopyService.Listener { destination ->
+    private val copyListener = CopyService.Listener { request ->
         // the destination can be a new folder, created inside of the current one when it was picked
-        val isAffected = "${destination.trimEnd('/')}/".startsWith("${currentPath.trimEnd('/')}/")
+        val isDestination = "${request.destination.trimEnd('/')}/".startsWith("${currentPath.trimEnd('/')}/")
+        val isSource = request.isMove && request.files.any { it.path.getParentPath() == currentPath.trimEnd('/') }
         // do not interrupt the user while selecting files
-        if (isAffected && getRecyclerAdapter()?.isSelecting != true) {
+        if ((isDestination || isSource) && getRecyclerAdapter()?.isSelecting != true) {
             refreshFragment()
         }
     }

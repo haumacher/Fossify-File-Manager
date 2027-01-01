@@ -19,11 +19,13 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Copies files one request after the other. As foreground service it keeps going while the app is not visible. */
+/**
+ * Copies or moves files one request after the other. As foreground service it keeps going while the app is not visible.
+ */
 class CopyService : Service() {
     fun interface Listener {
         /** Called on the main thread. */
-        fun copyFinished(destination: String)
+        fun copyFinished(request: CopyRequest)
     }
 
     companion object {
@@ -75,7 +77,7 @@ class CopyService : Service() {
             ServiceCompat.startForeground(
                 this,
                 CopyNotifications.PROGRESS_ID,
-                notifications.getProgressNotification(null),
+                notifications.getProgressNotification(null, isMove = false),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
 
@@ -106,15 +108,15 @@ class CopyService : Service() {
         val wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:copy")
         wakeLock.acquire(MAX_DURATION_MS)
         try {
-            val result = FileCopier(this, request, onProgress = notifications::showProgress).copy()
-            notifications.showResult(result)
+            val result = FileCopier(this, request) { notifications.showProgress(it, request.isMove) }.copy()
+            notifications.showResult(result, request.isMove)
         } finally {
             if (wakeLock.isHeld) {
                 wakeLock.release()
             }
             mainHandler.post {
                 activeRequests.remove(request)
-                listeners.forEach { it.copyFinished(request.destination) }
+                listeners.forEach { it.copyFinished(request) }
                 stopIfIdle()
             }
         }

@@ -13,11 +13,12 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.filemanager.R
 import org.fossify.filemanager.services.CopyService
 
-/** Clarifies everything that needs the user's attention, before files are copied in the background. */
+/** Clarifies everything that needs the user's attention, before files are copied or moved in the background. */
 class CopyStarter(
     private val activity: BaseSimpleActivity,
     private val files: List<FileDirItem>,
     private val destination: String,
+    private val isMove: Boolean = false,
     private val onStarted: () -> Unit
 ) {
     private class Conflict(val sourcePath: String, val existing: FileEntry)
@@ -96,8 +97,8 @@ class CopyStarter(
         // copying works without the permission as well, there is just no progress to be seen
         activity.handleNotificationPermission {
             val entries = files.map { FileEntry(it.path, it.name, it.isDirectory, it.size, it.modified) }
-            CopyService.start(activity, CopyRequest(entries, destination, resolutions))
-            activity.toast(R.string.copying)
+            CopyService.start(activity, CopyRequest(entries, destination, resolutions, isMove))
+            activity.toast(if (isMove) R.string.moving else R.string.copying)
             onStarted()
         }
     }

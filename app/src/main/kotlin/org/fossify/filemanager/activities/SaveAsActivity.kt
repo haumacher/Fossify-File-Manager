@@ -28,7 +28,7 @@ class SaveAsActivity : SimpleActivity() {
 
     // the shared file can only be read as long as this activity exists
     private val copyListener = CopyService.Listener {
-        if (it == destination) {
+        if (it.destination == destination) {
             finish()
         }
     }

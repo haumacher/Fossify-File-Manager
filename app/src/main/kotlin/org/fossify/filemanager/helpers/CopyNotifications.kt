@@ -11,8 +11,17 @@ import org.fossify.commons.extensions.notificationManager
 import org.fossify.commons.extensions.toast
 import org.fossify.filemanager.R
 
-/** Tells the user about the progress and the result of copying files. */
+/** Tells the user about the progress and the result of copying or moving files. */
 class CopyNotifications(private val context: Context, private val cancelIntent: PendingIntent) {
+    private class ResultTexts(
+        val cancelled: Int,
+        val partialSuccess: Int,
+        val failed: Int,
+        val skipped: Int,
+        val successOne: Int,
+        val success: Int
+    )
+
     companion object {
         const val PROGRESS_ID = 7301
         private const val FAILURE_ID = 7302
@@ -21,6 +30,23 @@ class CopyNotifications(private val context: Context, private val cancelIntent: 
         private const val PROGRESS_INTERVAL_MS = 500L
         private const val MAX_PROGRESS = 1000
         private const val MAX_SHOWN_FAILURES = 5
+
+        private val COPY_TEXTS = ResultTexts(
+            cancelled = R.string.copying_cancelled,
+            partialSuccess = R.string.copying_success_partial,
+            failed = R.string.copy_failed,
+            skipped = R.string.copying_success_skipped,
+            successOne = R.string.copying_success_one,
+            success = R.string.copying_success
+        )
+        private val MOVE_TEXTS = ResultTexts(
+            cancelled = R.string.moving_cancelled,
+            partialSuccess = R.string.moving_success_partial,
+            failed = R.string.move_failed,
+            skipped = R.string.moving_success_skipped,
+            successOne = R.string.moving_success_one,
+            success = R.string.moving_success
+        )
     }
 
     private val notificationManager = context.notificationManager
@@ -32,19 +58,19 @@ class CopyNotifications(private val context: Context, private val cancelIntent: 
         notificationManager.createNotificationChannel(channel)
     }
 
-    fun showProgress(progress: CopyProgress) {
+    fun showProgress(progress: CopyProgress, isMove: Boolean) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastProgressTime >= PROGRESS_INTERVAL_MS) {
             lastProgressTime = now
-            notificationManager.notify(PROGRESS_ID, getProgressNotification(progress))
+            notificationManager.notify(PROGRESS_ID, getProgressNotification(progress, isMove))
         }
     }
 
-    fun getProgressNotification(progress: CopyProgress?): Notification {
+    fun getProgressNotification(progress: CopyProgress?, isMove: Boolean): Notification {
         val totalBytes = progress?.totalBytes ?: 0
         val current = if (progress != null && totalBytes > 0) progress.copiedBytes * MAX_PROGRESS / totalBytes else 0
         return getBuilder()
-            .setContentTitle(context.getString(R.string.copying))
+            .setContentTitle(context.getString(if (isMove) R.string.moving else R.string.copying))
             .setContentText(progress?.fileName)
             .setProgress(MAX_PROGRESS, current.toInt().coerceAtMost(MAX_PROGRESS), totalBytes <= 0)
             .setOngoing(true)
@@ -54,20 +80,18 @@ class CopyNotifications(private val context: Context, private val cancelIntent: 
             .build()
     }
 
-    fun showResult(result: CopyResult) {
+    fun showResult(result: CopyResult, isMove: Boolean) {
+        val texts = if (isMove) MOVE_TEXTS else COPY_TEXTS
         val message = when {
-            result.isCancelled -> context.getString(R.string.copying_cancelled)
+            result.isCancelled -> context.getString(texts.cancelled)
             result.failures.isNotEmpty() -> {
-                val id = if (result.copiedFiles > 0) R.string.copying_success_partial else R.string.copy_failed
+                val id = if (result.copiedFiles > 0) texts.partialSuccess else texts.failed
                 context.getString(id).also { showFailures(it, result.failures) }
             }
 
-            result.skippedFiles > 0 -> {
-                context.getString(R.string.copying_success_skipped, result.copiedFiles, result.skippedFiles)
-            }
-
-            result.copiedFiles == 1 -> context.getString(R.string.copying_success_one)
-            else -> context.getString(R.string.copying_success)
+            result.skippedFiles > 0 -> context.getString(texts.skipped, result.copiedFiles, result.skippedFiles)
+            result.copiedFiles == 1 -> context.getString(texts.successOne)
+            else -> context.getString(texts.success)
         }
         context.toast(message)
     }

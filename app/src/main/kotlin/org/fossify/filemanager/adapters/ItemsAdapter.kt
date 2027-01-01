@@ -37,7 +37,6 @@ import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
 import org.fossify.commons.dialogs.ConfirmationDialog
-import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.dialogs.PropertiesDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.dialogs.RenameDialog
@@ -57,7 +56,6 @@ import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getAndroidSAFFileItems
 import org.fossify.commons.extensions.getAndroidSAFUri
 import org.fossify.commons.extensions.getColoredDrawableWithColor
-import org.fossify.commons.extensions.getDefaultCopyDestinationPath
 import org.fossify.commons.extensions.getDocumentFile
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.getFileCount
@@ -205,6 +203,7 @@ class ItemsAdapter(
             R.id.cab_open_with,
             R.id.cab_open_as,
             R.id.cab_copy_to,
+            R.id.cab_move_to,
             R.id.cab_select_all
         )
 
@@ -546,7 +545,11 @@ class ItemsAdapter(
         }
     }
 
-    private fun copyTo() {
+    private fun copyTo() = copyMoveTo(isCopyOperation = true)
+
+    private fun moveTo() = copyMoveTo(isCopyOperation = false)
+
+    private fun copyMoveTo(isCopyOperation: Boolean) {
         val files = getSelectedFileDirItems()
         val hasSafFiles = files.any { it.path.isSafPath() }
         PickFolderDialog(
@@ -555,25 +558,10 @@ class ItemsAdapter(
             isRootAllowed = !hasSafFiles
         ) { destination ->
             if (hasSafFiles || destination.isSafPath()) {
-                CopyStarter(activity, files, destination) { finishActMode() }.start()
+                CopyStarter(activity, files, destination, isMove = !isCopyOperation) { finishActMode() }.start()
             } else {
-                copyMoveLocalFiles(files, destination, isCopyOperation = true)
+                copyMoveLocalFiles(files, destination, isCopyOperation)
             }
-        }
-    }
-
-    private fun moveTo() {
-        val files = getSelectedFileDirItems()
-        FilePickerDialog(
-            activity = activity,
-            currPath = activity.getDefaultCopyDestinationPath(config.shouldShowHidden(), files[0].getParentPath()),
-            pickFile = false,
-            showHidden = config.shouldShowHidden(),
-            showFAB = true,
-            canAddShowHiddenButton = true,
-            showFavoritesButton = true
-        ) {
-            copyMoveLocalFiles(files, it, isCopyOperation = false)
         }
     }
 

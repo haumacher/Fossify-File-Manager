@@ -5,7 +5,6 @@ import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CancellationException
@@ -16,7 +15,6 @@ import org.fossify.commons.helpers.CONFLICT_MERGE
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
 import org.fossify.commons.helpers.CONFLICT_SKIP
 import org.fossify.commons.helpers.FileEntry
-import org.fossify.commons.helpers.callProvider
 import org.fossify.commons.helpers.getFileAccess
 import org.fossify.commons.helpers.isSafPath
 import org.fossify.filemanager.R
@@ -25,7 +23,9 @@ class CopyRequest(
     val files: List<FileEntry>,
     val destination: String,
     // by path of the copied file
-    val conflictResolutions: Map<String, Int>
+    val conflictResolutions: Map<String, Int>,
+    /** Whether to remove each file from its source, as soon as it has been copied. */
+    val isMove: Boolean = false
 ) {
     @Volatile
     var isCancelled = false
@@ -48,7 +48,7 @@ data class CopyResult(
     val isCancelled: Boolean
 )
 
-/** Copies files and folders between local storage and documents providers, in any direction. */
+/** Copies or moves files and folders between local storage and documents providers, in any direction. */
 class FileCopier(
     private val context: Context,
     private val request: CopyRequest,
@@ -57,9 +57,6 @@ class FileCopier(
 ) {
     companion object {
         private const val BUFFER_SIZE = 128 * 1024
-
-        // most likely the connection is lost or the storage is full, so there is no point in trying all other files too
-        private const val MAX_CONSECUTIVE_FAILURES = 3
     }
 
     private class Node(val entry: FileEntry, val children: List<Node>) {
@@ -67,14 +64,11 @@ class FileCopier(
             get() = if (entry.isDirectory) children.flatMap { it.files } else listOf(entry)
     }
 
-    private class TooManyFailuresException : Exception()
-
     private val destinationAccess = getFileAccess(context, request.destination)
 
     // files copied from one documents provider to another are downloaded completely first
     private val passes = if (request.destination.isSafPath() && request.files.any { it.path.isSafPath() }) 2 else 1
-    private val failures = ArrayList<CopyFailure>()
-    private var consecutiveFailures = 0
+    private val failures = CopyFailures(request)
     private var copiedFiles = 0
     private var skippedFiles = 0
     private var copiedBytes = 0L
@@ -92,10 +86,10 @@ class FileCopier(
             }
         } catch (_: CancellationException) {
             isCancelled = true
-        } catch (_: TooManyFailuresException) {
+        } catch (_: CopyFailures.TooManyFailuresException) {
             // the failures are part of the result
         }
-        return CopyResult(copiedFiles, skippedFiles, failures, isCancelled)
+        return CopyResult(copiedFiles, skippedFiles, failures.all, isCancelled)
     }
 
     private fun scan(entry: FileEntry): Node? {
@@ -105,7 +99,7 @@ class FileCopier(
             return Node(entry, emptyList())
         }
 
-        val children = tryOrFail(entry.name) { getFileAccess(context, entry.path).listFiles(entry.path) }
+        val children = failures.tryOrFail(entry.name) { getFileAccess(context, entry.path).listFiles(entry.path) }
         return children?.let { Node(entry, it.mapNotNull(::scan)) }
     }
 
@@ -120,7 +114,7 @@ class FileCopier(
         }
 
         val reason = context.getString(R.string.no_space, totalBytes.formatSize(), availableBytes.formatSize())
-        failures.add(CopyFailure("", reason))
+        failures.all.add(CopyFailure("", reason))
         return false
     }
 
@@ -129,52 +123,73 @@ class FileCopier(
         folderPath: String,
         isNewFolder: Boolean,
         getResolution: (FileEntry) -> Int?
-    ) {
+    ): Boolean {
         val isListingNeeded = !isNewFolder && nodes.isNotEmpty()
         val existingFiles = if (isListingNeeded) {
-            tryOrFail(nodes.first().entry.name) { destinationAccess.listFiles(folderPath) } ?: return
+            failures.tryOrFail(nodes.first().entry.name) { destinationAccess.listFiles(folderPath) } ?: return false
         } else {
             emptyList()
         }
 
         val folder = TargetFolder(folderPath, destinationAccess, existingFiles)
+        var isComplete = true
         nodes.forEach { node ->
             request.checkCancelled()
-            copyNode(node, folder, getResolution(node.entry))
+            if (!copyNode(node, folder, getResolution(node.entry))) {
+                isComplete = false
+            }
         }
+        return isComplete
     }
 
-    private fun copyNode(node: Node, folder: TargetFolder, requestedResolution: Int?) {
+    /** Returns whether everything has arrived at the destination, in contrast to being skipped or having failed. */
+    private fun copyNode(node: Node, folder: TargetFolder, requestedResolution: Int?): Boolean {
         val isDirectory = node.entry.isDirectory
         val resolution = folder.getResolution(node.entry, requestedResolution)
         if (resolution == CONFLICT_SKIP || (resolution == CONFLICT_MERGE && !isDirectory)) {
             skippedFiles += node.files.size
             totalBytes -= node.files.sumOf { it.size }
-            return
+            return false
         }
 
         val existing = if (resolution == CONFLICT_KEEP_BOTH) null else folder.getExisting(node.entry)
         val name = existing?.name ?: folder.getFreeName(node.entry)
-        val newEntry = tryOrFail(node.entry.name) {
-            if (isDirectory) {
-                existing ?: destinationAccess.createFolder(folder.path, name)
-            } else {
-                val bytesBefore = copiedBytes
-                retrier.run(
-                    isRemote = node.entry.path.isSafPath() || folder.path.isSafPath(),
-                    cleanUp = { if (existing == null) destinationAccess.removeRemainder(folder.path, name) }
-                ) {
-                    copiedBytes = bytesBefore
-                    copyFile(node.entry, folder.path, name, existing)
-                }
-                node.entry
-            }
-        } ?: return
+        val newEntry = failures.tryOrFail(node.entry.name) { copyTo(folder, node, name, existing) } ?: return false
 
         folder.addCopied(name, newEntry)
-        if (isDirectory) {
-            val childResolution = if (resolution == CONFLICT_OVERWRITE) CONFLICT_OVERWRITE else CONFLICT_MERGE
-            copyNodes(node.children, newEntry.path, isNewFolder = existing == null) { childResolution }
+        val childResolution = if (resolution == CONFLICT_OVERWRITE) CONFLICT_OVERWRITE else CONFLICT_MERGE
+        val isComplete = !isDirectory ||
+                copyNodes(node.children, newEntry.path, isNewFolder = existing == null) { childResolution }
+        if (isComplete && request.isMove) {
+            removeSource(node.entry)
+        }
+        return isComplete
+    }
+
+    /** Returns the entry at the destination for folders, as their content is copied there next. */
+    private fun copyTo(folder: TargetFolder, node: Node, name: String, existing: FileEntry?): FileEntry {
+        if (node.entry.isDirectory) {
+            return existing ?: destinationAccess.createFolder(folder.path, name)
+        }
+
+        val bytesBefore = copiedBytes
+        retrier.run(
+            isRemote = node.entry.path.isSafPath() || folder.path.isSafPath(),
+            cleanUp = { if (existing == null) destinationAccess.removeRemainder(folder.path, name) }
+        ) {
+            copiedBytes = bytesBefore
+            copyFile(node.entry, folder.path, name, existing)
+        }
+        return node.entry
+    }
+
+    private fun removeSource(source: FileEntry) {
+        failures.tryOrFail(source.name) {
+            val access = getFileAccess(context, source.path)
+            // files that were added to a folder in the meantime have not been copied
+            if (!source.isDirectory || access.listFiles(source.path).isEmpty()) {
+                access.delete(source.path)
+            }
         }
     }
 
@@ -236,28 +251,6 @@ class FileCopier(
         if (size < source.size) {
             // a lost connection does not necessarily result in an exception
             throw EOFException(context.getString(R.string.copying_incomplete))
-        }
-    }
-
-    private fun <T> tryOrFail(name: String, block: () -> T): T? {
-        return try {
-            callProvider(block).also { consecutiveFailures = 0 }
-        } catch (e: IOException) {
-            addFailure(name, e)
-            null
-        } catch (e: SecurityException) {
-            addFailure(name, e)
-            null
-        }
-    }
-
-    private fun addFailure(name: String, exception: Exception) {
-        // closing a stream can fail as well after the user has cancelled
-        request.checkCancelled()
-        failures.add(CopyFailure(name, exception.message ?: exception.javaClass.simpleName))
-        consecutiveFailures++
-        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-            throw TooManyFailuresException()
         }
     }
 }
