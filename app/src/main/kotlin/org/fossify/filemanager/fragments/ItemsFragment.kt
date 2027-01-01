@@ -8,11 +8,21 @@ import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.GridLayoutManager
+import java.io.File
+import java.io.IOException
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.*
+import org.fossify.commons.extensions.getReadablePath
 import org.fossify.commons.helpers.*
+import org.fossify.commons.helpers.PathSegment
+import org.fossify.commons.helpers.SafClient
+import org.fossify.commons.helpers.SafDocument
+import org.fossify.commons.helpers.callProvider
+import org.fossify.commons.helpers.getPathSegments
+import org.fossify.commons.helpers.isSafPath
 import org.fossify.commons.models.FileDirItem
+import org.fossify.commons.models.SafSource
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.commons.views.MyRecyclerView
 import org.fossify.filemanager.R
@@ -23,27 +33,18 @@ import org.fossify.filemanager.databinding.ItemsFragmentBinding
 import org.fossify.filemanager.dialogs.CreateNewItemDialog
 import org.fossify.filemanager.dialogs.EnterNameDialog
 import org.fossify.filemanager.extensions.config
-import org.fossify.commons.extensions.getReadablePath
 import org.fossify.filemanager.extensions.isPathOnRoot
 import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
-import org.fossify.commons.helpers.PathSegment
 import org.fossify.filemanager.helpers.RootHelpers
-import org.fossify.commons.helpers.SafClient
-import org.fossify.commons.helpers.SafDocument
 import org.fossify.filemanager.helpers.StorageLocations
 import org.fossify.filemanager.helpers.StorageVolumesObserver
 import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
-import org.fossify.commons.helpers.getPathSegments
 import org.fossify.filemanager.helpers.getRootPath
-import org.fossify.commons.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
-import org.fossify.commons.models.SafSource
 import org.fossify.filemanager.models.StorageLocation
 import org.fossify.filemanager.services.CopyService
 import org.fossify.filemanager.views.LocationBar
-import java.io.File
-import java.io.IOException
 
 class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerFragment<MyViewPagerFragment.ItemsInnerBinding>(context, attributeSet),
     ItemOperationsListener,
@@ -56,6 +57,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     private var storedItems = ArrayList<ListItem>()
     private var itemsIgnoringSearch = ArrayList<ListItem>()
     private var locations = emptyList<StorageLocation>()
+    private var readOnlyFolderPath: String? = null
     private val copyListener = CopyService.Listener { request ->
         // the destination can be a new folder, created inside of the current one when it was picked
         val isDestination = "${request.destination.trimEnd('/')}/".startsWith("${currentPath.trimEnd('/')}/")
@@ -230,6 +232,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                 val config = context!!.config
                 if (path.isSafPath()) {
                     getSafItems(path, callback)
+                    checkCreatingSupported(path)
                 } else if (context.isRestrictedSAFOnlyRoot(path)) {
                     activity?.runOnUiThread { hideProgressBar() }
                     activity?.handleAndroidSAFDialog(path, openInSystemAppAllowed = true) {
@@ -252,6 +255,24 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                 } else {
                     RootHelpers(activity!!).getFiles(path, callback)
                 }
+            }
+        }
+    }
+
+    /** Not every folder of a documents provider accepts new files, e.g. a list of recently used ones. */
+    private fun checkCreatingSupported(path: String) {
+        val isSupported = try {
+            callProvider { SafClient(context).getDocument(path).canCreateChildren }
+        } catch (_: IOException) {
+            true
+        } catch (_: SecurityException) {
+            true
+        }
+
+        activity?.runOnUiThread {
+            if (currentPath == path) {
+                readOnlyFolderPath = if (isSupported) null else path
+                updateLocationViews()
             }
         }
     }
@@ -301,7 +322,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
             .mapTo(ArrayList()) {
                 // counting the children would require an additional request per folder
                 val children = if (it.isDirectory) UNKNOWN_CHILDREN_COUNT else 0
-                ListItem(it.path, it.name, it.isDirectory, children, it.size, it.modified, false, false)
+                ListItem(it.path, it.name, it.isDirectory, children, it.size, it.modified, false, false, document = it)
             }
     }
 
@@ -654,7 +675,8 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
         binding.locationBar.update(locations, getRootPath(currentPath), isCollapsed = segments.isNotEmpty())
         binding.pathBar.update(segments)
         // the result of a create document request is a file URI, which documents providers do not have
-        binding.itemsFab.beGoneIf(isCreateDocumentIntent && currentPath.isSafPath())
+        val isCreatingImpossible = isCreateDocumentIntent || currentPath == readOnlyFolderPath
+        binding.itemsFab.beGoneIf(currentPath.isSafPath() && isCreatingImpossible)
     }
 
     private fun getCurrentPathSegments(): List<PathSegment> {

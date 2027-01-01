@@ -2,6 +2,7 @@ package org.fossify.filemanager
 
 import com.github.ajalt.reprint.core.Reprint
 import org.fossify.commons.FossifyApp
+import org.fossify.commons.helpers.SafThumbnail
 
 class App : FossifyApp() {
     override val isAppLockFeatureAvailable = true
@@ -9,5 +10,6 @@ class App : FossifyApp() {
     override fun onCreate() {
         super.onCreate()
         Reprint.initialize(this)
+        SafThumbnail.register(this)
     }
 }

@@ -46,6 +46,7 @@
     <string name="copying_cancelled">Kopieren abgebrochen</string>
     <string name="copying_success_skipped">Kopierte Dateien: %1$d, übersprungen, da bereits vorhanden: %2$d</string>
     <string name="move_failed">Die Dateien konnten nicht verschoben werden</string>
+    <string name="moving_unconfirmed">Das Ziel hat die Datei nicht bestätigt, das Original wurde behalten</string>
     <string name="moving_cancelled">Verschieben abgebrochen</string>
     <string name="moving_success_skipped">Verschobene Dateien: %1$d, übersprungen, da bereits vorhanden: %2$d</string>
     <string name="storage_location_access_lost">Der Zugriff auf diesen Ordner ist nicht mehr erlaubt. Tippe auf seine Schaltfläche, um ihn erneut zu erlauben.</string>

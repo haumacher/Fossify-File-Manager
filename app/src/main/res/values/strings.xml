@@ -62,6 +62,7 @@
     <string name="copying_cancelled">Copying cancelled</string>
     <string name="copying_success_skipped">Files copied: %1$d, skipped because they already exist: %2$d</string>
     <string name="move_failed">Could not move the files</string>
+    <string name="moving_unconfirmed">The destination did not confirm the file, so the original was kept</string>
     <string name="moving_cancelled">Moving cancelled</string>
     <string name="moving_success_skipped">Files moved: %1$d, skipped because they already exist: %2$d</string>
     <string name="storage_location_access_lost">Access to this folder is no longer granted. Tap its button to grant it again.</string>
