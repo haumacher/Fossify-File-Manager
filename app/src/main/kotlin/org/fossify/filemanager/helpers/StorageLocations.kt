@@ -8,6 +8,7 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import org.fossify.commons.extensions.getBasePath
 import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.filemanager.R
@@ -137,6 +138,18 @@ class StorageLocations(private val context: Context) {
 
     private val RemovableVolume.treeUri: String
         get() = DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "$uuid:").toString()
+}
+
+/** The root of the storage location containing [path]. */
+fun List<StorageLocation>.getRootPath(context: Context, path: String): String {
+    if (path.isSafPath()) {
+        return getSafRootPath(path.getSafSourceId())
+    }
+
+    return map { it.path }
+        .filter { it != "/" && "$path/".startsWith("$it/") }
+        .maxByOrNull { it.length }
+        ?: path.getBasePath(context)
 }
 
 data class RemovableVolume(val uuid: String, val name: String, val path: String)

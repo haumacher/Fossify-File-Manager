@@ -27,9 +27,9 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
     interface Listener {
         fun locationClicked(location: StorageLocation)
 
-        fun locationLongClicked(location: StorageLocation, view: View): Boolean
+        fun locationLongClicked(location: StorageLocation, view: View): Boolean = false
 
-        fun addLocationClicked()
+        fun addLocationClicked() = Unit
     }
 
     private val inflater = LayoutInflater.from(context)
@@ -38,6 +38,7 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
     private var selectedPath: String? = null
 
     var listener: Listener? = null
+    var isAddingEnabled = true
 
     init {
         isHorizontalScrollBarEnabled = false
@@ -64,7 +65,9 @@ class LocationBar(context: Context, attrs: AttributeSet) : HorizontalScrollView(
     fun refresh() {
         itemsLayout.removeAllViews()
         locations.forEach { addChip(it) }
-        addAddButton()
+        if (isAddingEnabled) {
+            addAddButton()
+        }
     }
 
     private fun addChip(location: StorageLocation) {

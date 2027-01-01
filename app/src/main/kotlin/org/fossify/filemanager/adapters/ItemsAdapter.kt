@@ -98,6 +98,7 @@ import org.fossify.filemanager.databinding.ItemFileDirListBinding
 import org.fossify.filemanager.databinding.ItemFileGridBinding
 import org.fossify.filemanager.databinding.ItemSectionBinding
 import org.fossify.filemanager.dialogs.CompressAsDialog
+import org.fossify.filemanager.dialogs.PickFolderDialog
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.extensions.getSafDocumentUri
 import org.fossify.filemanager.extensions.isPathOnRoot
@@ -107,6 +108,7 @@ import org.fossify.filemanager.extensions.setLastModified
 import org.fossify.filemanager.extensions.sharePaths
 import org.fossify.filemanager.extensions.toggleItemVisibility
 import org.fossify.filemanager.extensions.tryOpenPathIntent
+import org.fossify.filemanager.helpers.CopyStarter
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_OTHER
@@ -155,6 +157,7 @@ class ItemsAdapter(
         config.viewType
     }
     private val isListViewType = viewType == VIEW_TYPE_LIST
+    val isSelecting: Boolean get() = actModeCallback.isSelectable
     private var displayFilenamesInGrid = config.displayFilenames
 
     companion object {
@@ -192,13 +195,14 @@ class ItemsAdapter(
         }
     }
 
-    // documents providers are supported read only for now
+    // files of documents providers can only be read and copied for now
     private fun hideUnsupportedSafActions(menu: Menu) {
         val supportedActions = listOf(
             R.id.cab_confirm_selection,
             R.id.cab_share,
             R.id.cab_open_with,
             R.id.cab_open_as,
+            R.id.cab_copy_to,
             R.id.cab_select_all
         )
 
@@ -226,7 +230,7 @@ class ItemsAdapter(
             R.id.cab_set_as -> setAs()
             R.id.cab_open_with -> openWith()
             R.id.cab_open_as -> openAs()
-            R.id.cab_copy_to -> copyMoveTo(true)
+            R.id.cab_copy_to -> copyTo()
             R.id.cab_move_to -> tryMoveFiles()
             R.id.cab_compress -> compressSelection()
             R.id.cab_decompress -> decompressSelection()
@@ -535,74 +539,94 @@ class ItemsAdapter(
 
     private fun tryMoveFiles() {
         activity.handleDeletePasswordProtection {
-            copyMoveTo(false)
+            moveTo()
         }
     }
 
-    private fun copyMoveTo(isCopyOperation: Boolean) {
+    private fun copyTo() {
         val files = getSelectedFileDirItems()
-        val firstFile = files[0]
-        val source = firstFile.getParentPath()
+        val hasSafFiles = files.any { it.path.isSafPath() }
+        val fallbackPath = if (hasSafFiles) config.internalStoragePath else files[0].getParentPath()
+        PickFolderDialog(
+            activity = activity,
+            currentPath = activity.getDefaultCopyDestinationPath(config.shouldShowHidden(), fallbackPath),
+            isRootAllowed = !hasSafFiles
+        ) { destination ->
+            if (hasSafFiles || destination.isSafPath()) {
+                CopyStarter(activity, files, destination) { finishActMode() }.start()
+            } else {
+                copyMoveLocalFiles(files, destination, isCopyOperation = true)
+            }
+        }
+    }
+
+    private fun moveTo() {
+        val files = getSelectedFileDirItems()
         FilePickerDialog(
             activity = activity,
-            currPath = activity.getDefaultCopyDestinationPath(config.shouldShowHidden(), source),
+            currPath = activity.getDefaultCopyDestinationPath(config.shouldShowHidden(), files[0].getParentPath()),
             pickFile = false,
             showHidden = config.shouldShowHidden(),
             showFAB = true,
             canAddShowHiddenButton = true,
             showFavoritesButton = true
         ) {
-            config.lastCopyPath = it
-            if (activity.isPathOnRoot(it) || activity.isPathOnRoot(firstFile.path)) {
-                copyMoveRootItems(files, it, isCopyOperation)
-            } else {
-                activity.copyMoveFilesTo(
-                    fileDirItems = files,
-                    source = source,
-                    destination = it,
-                    isCopyOperation = isCopyOperation,
-                    copyPhotoVideoOnly = false,
-                    copyHidden = config.shouldShowHidden()
-                ) {
-                    if (!isCopyOperation) {
-                        files.forEach { sourceFileDir ->
-                            val sourcePath = sourceFileDir.path
+            copyMoveLocalFiles(files, it, isCopyOperation = false)
+        }
+    }
+
+    private fun copyMoveLocalFiles(files: ArrayList<FileDirItem>, destination: String, isCopyOperation: Boolean) {
+        val source = files[0].getParentPath()
+        config.lastCopyPath = destination
+        if (activity.isPathOnRoot(destination) || activity.isPathOnRoot(files[0].path)) {
+            copyMoveRootItems(files, destination, isCopyOperation)
+        } else {
+            activity.copyMoveFilesTo(
+                fileDirItems = files,
+                source = source,
+                destination = destination,
+                isCopyOperation = isCopyOperation,
+                copyPhotoVideoOnly = false,
+                copyHidden = config.shouldShowHidden()
+            ) {
+                if (!isCopyOperation) {
+                    files.forEach { sourceFileDir ->
+                        val sourcePath = sourceFileDir.path
+                        if (
+                            activity.isRestrictedSAFOnlyRoot(sourcePath)
+                            && activity.getDoesFilePathExist(sourcePath)
+                        ) {
+                            activity.deleteFile(sourceFileDir, true) {
+                                listener?.refreshFragment()
+                                activity.runOnUiThread {
+                                    finishActMode()
+                                }
+                            }
+                        } else {
+                            val sourceFile = File(sourcePath)
                             if (
-                                activity.isRestrictedSAFOnlyRoot(sourcePath)
-                                && activity.getDoesFilePathExist(sourcePath)
+                                activity.getDoesFilePathExist(source)
+                                && activity.getIsPathDirectory(source)
+                                && sourceFile.list()?.isEmpty() == true
+                                && sourceFile.getProperSize(true) == 0L
+                                && sourceFile.getFileCount(true) == 0
                             ) {
-                                activity.deleteFile(sourceFileDir, true) {
+                                val sourceFolder = sourceFile.toFileDirItem(activity)
+                                activity.deleteFile(sourceFolder, true) {
                                     listener?.refreshFragment()
                                     activity.runOnUiThread {
                                         finishActMode()
                                     }
                                 }
                             } else {
-                                val sourceFile = File(sourcePath)
-                                if (
-                                    activity.getDoesFilePathExist(source)
-                                    && activity.getIsPathDirectory(source)
-                                    && sourceFile.list()?.isEmpty() == true
-                                    && sourceFile.getProperSize(true) == 0L
-                                    && sourceFile.getFileCount(true) == 0
-                                ) {
-                                    val sourceFolder = sourceFile.toFileDirItem(activity)
-                                    activity.deleteFile(sourceFolder, true) {
-                                        listener?.refreshFragment()
-                                        activity.runOnUiThread {
-                                            finishActMode()
-                                        }
-                                    }
-                                } else {
-                                    listener?.refreshFragment()
-                                    finishActMode()
-                                }
+                                listener?.refreshFragment()
+                                finishActMode()
                             }
                         }
-                    } else {
-                        listener?.refreshFragment()
-                        finishActMode()
                     }
+                } else {
+                    listener?.refreshFragment()
+                    finishActMode()
                 }
             }
         }

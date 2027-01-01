@@ -96,7 +96,11 @@ class SafClient(private val context: Context) {
         return try {
             context.contentResolver
                 .query(source.rootDocumentUri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                ?.use {
+                    // providers are free to ignore the projection
+                    val column = it.getColumnIndex(Document.COLUMN_DISPLAY_NAME)
+                    if (it.moveToFirst()) it.getStringOrNull(column) else null
+                }
         } catch (_: Exception) {
             null
         }
@@ -105,18 +109,6 @@ class SafClient(private val context: Context) {
     private fun queryChildren(childrenUri: Uri): Cursor {
         return callProvider { context.contentResolver.query(childrenUri, PROJECTION, null, null, null) }
             ?: throw FileNotFoundException(childrenUri.toString())
-    }
-
-    /** Whatever goes wrong inside of a provider, it must not crash us. */
-    @Suppress("TooGenericExceptionCaught")
-    private inline fun <T> callProvider(block: () -> T): T {
-        return try {
-            block()
-        } catch (e: SecurityException) {
-            throw e
-        } catch (e: RuntimeException) {
-            throw IOException(e.message, e)
-        }
     }
 
     private fun readDocuments(cursor: Cursor, parentPath: String): List<SafDocument> {
@@ -162,4 +154,16 @@ class SafClient(private val context: Context) {
     private fun Cursor.getStringOrNull(column: Int) = if (column == -1) null else getString(column)
 
     private fun Cursor.getLongOrZero(column: Int) = if (column == -1) 0L else getLong(column)
+}
+
+/** Whatever goes wrong inside of a provider, it must not crash us. */
+@Suppress("TooGenericExceptionCaught")
+internal inline fun <T> callProvider(block: () -> T): T {
+    return try {
+        block()
+    } catch (e: SecurityException) {
+        throw e
+    } catch (e: RuntimeException) {
+        throw IOException(e.message, e)
+    }
 }

@@ -21,7 +21,7 @@ import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.adapters.ItemsAdapter
 import org.fossify.filemanager.databinding.ItemsFragmentBinding
 import org.fossify.filemanager.dialogs.CreateNewItemDialog
-import org.fossify.filemanager.dialogs.RenameLocationDialog
+import org.fossify.filemanager.dialogs.EnterNameDialog
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.extensions.getReadablePath
 import org.fossify.filemanager.extensions.isPathOnRoot
@@ -34,13 +34,13 @@ import org.fossify.filemanager.helpers.StorageLocations
 import org.fossify.filemanager.helpers.StorageVolumesObserver
 import org.fossify.filemanager.helpers.UNKNOWN_CHILDREN_COUNT
 import org.fossify.filemanager.helpers.getPathSegments
-import org.fossify.filemanager.helpers.getSafRootPath
-import org.fossify.filemanager.helpers.getSafSourceId
+import org.fossify.filemanager.helpers.getRootPath
 import org.fossify.filemanager.helpers.isSafPath
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
 import org.fossify.filemanager.models.SafSource
 import org.fossify.filemanager.models.StorageLocation
+import org.fossify.filemanager.services.CopyService
 import org.fossify.filemanager.views.LocationBar
 import java.io.File
 import java.io.IOException
@@ -56,6 +56,12 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     private var storedItems = ArrayList<ListItem>()
     private var itemsIgnoringSearch = ArrayList<ListItem>()
     private var locations = emptyList<StorageLocation>()
+    private val copyListener = CopyService.Listener { destination ->
+        // do not interrupt the user while selecting files
+        if (destination == currentPath && getRecyclerAdapter()?.isSelecting != true) {
+            refreshFragment()
+        }
+    }
     private val volumesObserver = StorageVolumesObserver(context) { refreshLocations() }
     private lateinit var binding: ItemsFragmentBinding
 
@@ -68,11 +74,13 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         volumesObserver.start()
+        CopyService.addListener(copyListener)
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         volumesObserver.stop()
+        CopyService.removeListener(copyListener)
     }
 
     override fun setupFragment(activity: SimpleActivity) {
@@ -641,7 +649,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     private fun updateLocationViews() {
         binding.locationBar.update(locations, getRootPath(currentPath))
         binding.pathBar.update(getCurrentPathSegments())
-        // documents providers are supported read only for now
+        // creating files is not supported by documents providers yet
         binding.itemsFab.beGoneIf(currentPath.isSafPath())
     }
 
@@ -650,15 +658,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     }
 
     private fun getRootPath(path: String): String {
-        if (path.isSafPath()) {
-            return getSafRootPath(path.getSafSourceId())
-        }
-
-        return locations
-            .map { it.path }
-            .filter { it != "/" && "$path/".startsWith("$it/") }
-            .maxByOrNull { it.length }
-            ?: path.getBasePath(context)
+        return locations.getRootPath(context, path)
     }
 
     override fun toggleFilenameVisibility() {
@@ -698,7 +698,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
     }
 
     private fun renameSource(source: SafSource) {
-        RenameLocationDialog(activity as SimpleActivity, source.name) {
+        EnterNameDialog(activity as SimpleActivity, R.string.rename, source.name) {
             StorageLocations(context).renameSource(source, it)
             refreshLocations()
         }

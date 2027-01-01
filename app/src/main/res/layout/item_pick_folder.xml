@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/activity_margin"
+    android:paddingVertical="@dimen/medium_margin">
+
+    <ImageView
+        android:id="@+id/pick_folder_icon"
+        android:layout_width="@dimen/pick_folder_icon_size"
+        android:layout_height="@dimen/pick_folder_icon_size"
+        android:contentDescription="@null"
+        tools:src="@drawable/ic_folder_vector" />
+
+    <TextView
+        android:id="@+id/pick_folder_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/normal_margin"
+        android:ellipsize="middle"
+        android:singleLine="true"
+        android:textSize="@dimen/bigger_text_size"
+        tools:text="Documents" />
+</LinearLayout>
